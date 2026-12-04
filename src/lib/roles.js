@@ -39,6 +39,8 @@ export const PERMISSIONS = [
   { id: "master.edit", group: "Administrasi", label: "Mengubah produk & resep (harga jual, HPP, BOM, berat adonan)", utama: true, produksi: false, kasir: false },
   { id: "report.finance", group: "Administrasi", label: "Laporan keuangan & analitik laba", utama: true, produksi: false, kasir: false },
   { id: "audit.view", group: "Administrasi", label: "Melihat log aktivitas (audit) & matriks hak akses", utama: true, produksi: false, kasir: false },
+  { id: "data.delete.request", group: "Administrasi", label: "Mengajukan penghapusan data (butuh validasi Admin Utama)", utama: true, produksi: true, kasir: false },
+  { id: "data.delete.validate", group: "Administrasi", label: "Memvalidasi permintaan hapus & menghapus data permanen", utama: true, produksi: false, kasir: false },
   { id: "settings.manage", group: "Administrasi", label: "Pengaturan sistem & reset data", utama: true, produksi: false, kasir: false },
   { id: "pos.sell", group: "Kasir", label: "Menjual lewat Kasir POS (Tunai, QRIS, Transfer) & mencetak struk", utama: false, produksi: false, kasir: true },
   { id: "pos.view", group: "Kasir", label: "Melihat riwayat & rekap penjualan kasir", utama: true, produksi: false, kasir: true },
@@ -53,7 +55,7 @@ export const ROLES = {
     name: "Admin Utama",
     initials: "AU",
     tagline: "Pemilik / manajer: mengatur modal, menyetujui rencana, mengontrol keuangan, dan mengawasi produksi.",
-    pages: ["Dashboard", "Perencanaan Modal", "Biaya & Kapasitas", "Optimasi", "Frekuensi Produksi", "Peramalan", "Bahan Baku", "Pengelolaan Bahan Baku", "Barang Masuk", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Riwayat Penjualan", "Master Data", "Laporan", "Laporan Produksi", "Hak Akses", "Pengaturan", "Bantuan", "Keluar"],
+    pages: ["Dashboard", "Perencanaan Modal", "Biaya & Kapasitas", "Optimasi", "Frekuensi Produksi", "Peramalan", "Bahan Baku", "Pengelolaan Bahan Baku", "Barang Masuk", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Riwayat Penjualan", "Master Data", "Laporan", "Laporan Produksi", "Validasi Hapus", "Hak Akses", "Pengaturan", "Bantuan", "Keluar"],
     duties: [
       "Menetapkan modal bulanan dan parameter kapasitas (oven, mixer, SDM).",
       "Menjalankan simulasi: modal → kebutuhan bahan baku → produksi → laba.",
@@ -73,7 +75,7 @@ export const ROLES = {
     name: "Admin Produksi",
     initials: "AP",
     tagline: "Pelaksana lapangan: jalankan rencana produksi, catat proses, dan kelola bahan harian.",
-    pages: ["Dashboard", "Peramalan", "Bahan Baku", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Laporan Produksi", "Bantuan", "Keluar"],
+    pages: ["Dashboard", "Peramalan", "Bahan Baku", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Laporan Produksi", "Validasi Hapus", "Bantuan", "Keluar"],
     duties: [
       "Membaca perintah kerja harian dari rencana yang sudah disetujui Admin Utama.",
       "Mencatat realisasi produksi per proses (penimbangan, pencampuran, tempering, molding, proving, oven, pendinginan, packing).",

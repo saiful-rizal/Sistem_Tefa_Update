@@ -1,43 +1,58 @@
 import React from "react";
+import Icon from "./Icon.jsx";
 
 const FLOW = {
   utama: [
-    ["Atur modal", "Isi modal bulanan, lihat bahan & laba", "Perencanaan Modal"],
-    ["Atur kapasitas", "Rutin 10–15 kg atau penuh 25 kg", "Biaya & Kapasitas"],
-    ["Setujui rencana", "Rencana jadi perintah kerja", "Perencanaan Modal"],
-    ["Setujui bahan", "Periksa pengajuan beli bahan", "Pengajuan Bahan"],
-    ["Pantau penjualan", "Tunai, QRIS, dan transfer", "Riwayat Penjualan"],
+    ["Atur modal", "Isi modal bulanan & lihat target produksi", "Perencanaan Modal"],
+    ["Atur kapasitas", "Pilih mode rutin 10–15 kg atau penuh 25 kg", "Biaya & Kapasitas"],
+    ["Setujui rencana", "Terbitkan target agar tim dapur bisa bekerja", "Perencanaan Modal"],
+    ["Setujui bahan", "Tinjau pengajuan belanja bahan dari dapur", "Pengajuan Bahan"],
+    ["Pantau hasil", "Cek rekap penjualan & laporan laba", "Laporan"],
   ],
   produksi: [
-    ["Lihat perintah", "Apa yang diproduksi hari ini", "Rencana Produksi"],
-    ["Mulai batch", "Timbang bahan, mulai alur produksi", "Proses Produksi"],
-    ["Ikuti 8 tahap", "Sampai packing, hasil masuk stok", "Proses Produksi"],
-    ["Bahan kurang?", "Ajukan pembelian bahan", "Pengajuan Bahan"],
+    ["Cek perintah kerja", "Lihat target produksi hari ini", "Rencana Produksi"],
+    ["Jalankan 8 tahap", "Timbang bahan hingga packing selesai", "Proses Produksi"],
+    ["Bahan kurang?", "Ajukan pembelian bahan baku ke Admin", "Pengajuan Bahan"],
+    ["Cek stok roti jadi", "Pastikan hasil masuk & pantau masa simpan", "Stok Barang Jadi"],
   ],
   kasir: [
-    ["Pilih produk", "Ketuk roti atau kue kering", "Kasir POS"],
-    ["Terima bayar", "Tunai, QRIS, atau transfer", "Kasir POS"],
-    ["Cetak struk", "Lihat transaksi hari ini", "Riwayat Penjualan"],
-    ["Cek stok", "Lihat roti siap jual", "Stok Barang Jadi"],
+    ["Buka Kasir POS", "Ketuk produk untuk melayani pelanggan", "Kasir POS"],
+    ["Proses pembayaran", "Tunai, QRIS, atau Transfer + cetak struk", "Kasir POS"],
+    ["Cek roti siap jual", "Prioritaskan roti yang segera kedaluwarsa", "Stok Barang Jadi"],
+    ["Kelola pesanan", "Catat & perbarui status pesanan pelanggan", "Pesanan"],
   ],
 };
 
-export default function AlurKerja({ roleId, go }) {
+export default function AlurKerja({ roleId, go, alerts = {} }) {
   const steps = FLOW[roleId] || FLOW.produksi;
   return (
-    <>
+    <section className="alur-wrap" aria-label="Panduan alur kerja">
       <div className="alur-heading">
-        <strong>Alur kerja Anda</strong>
-        <span>Pilih langkah untuk langsung membuka menu yang dibutuhkan.</span>
+        <strong>Alur Kerja {roleId === "utama" ? "Admin Utama" : roleId === "produksi" ? "Tim Produksi" : "Kasir"}</strong>
+        <span>Klik langkah di bawah untuk langsung menuju halaman terkait.</span>
       </div>
       <div className="alur">
-        {steps.map((s, i) => (
-          <button type="button" key={i} className="alur-step" onClick={() => go(s[2])}>
-            <span className="alur-num">{i + 1}</span>
-            <span><b>{s[0]}</b><small>{s[1]}</small></span>
-          </button>
-        ))}
+        {steps.map((s, i) => {
+          const badge = alerts[s[2]];
+          return (
+            <React.Fragment key={i}>
+              <button type="button" className="alur-step" onClick={() => go(s[2])}>
+                <span className="alur-num">{i + 1}</span>
+                <span className="alur-copy">
+                  <b>{s[0]}</b>
+                  <small>{s[1]}</small>
+                  {badge && <span className="alur-badge">{badge}</span>}
+                </span>
+              </button>
+              {i < steps.length - 1 && (
+                <span className="alur-sep" aria-hidden="true">
+                  <Icon name="arrowR" size={16} />
+                </span>
+              )}
+            </React.Fragment>
+          );
+        })}
       </div>
-    </>
+    </section>
   );
 }

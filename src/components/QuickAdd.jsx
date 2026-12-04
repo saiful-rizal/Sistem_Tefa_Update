@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Icon from "./Icon.jsx";
+import ConfirmModal from "./ConfirmModal.jsx";
 import { fmtQty } from "../lib/format.js";
 
 const PRODUCT_OPTIONS = ["Roti Manis", "Roti Tawar", "Roti Kering 100g", "Roti Kering 180g", "Roti Kering Toples"];
@@ -43,13 +44,16 @@ function OrderForm({ onAddOrder, onDone, inline = false }) {
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Tunai");
   const [recordingMethod, setRecordingMethod] = useState("Manual");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
+    <>
     <form
       className={"gudang-form" + (inline ? " order-inline-form" : "")}
       style={inline ? undefined : { padding: 20 }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (onAddOrder({ product, qty, kind, deadline, note, paymentMethod, recordingMethod })) onDone();
+        if (!product || !(Number(qty) > 0)) return;
+        setConfirmOpen(true);
       }}
     >
       <div>
@@ -107,6 +111,27 @@ function OrderForm({ onAddOrder, onDone, inline = false }) {
         </div>
       </div>
     </form>
+    {confirmOpen && (
+      <ConfirmModal
+        title="Konfirmasi Simpan Pesanan"
+        message="Pastikan rincian pesanan pelanggan berikut sudah benar."
+        details={[
+          ["Produk", product],
+          ["Jumlah", `${qty} unit`],
+          ["Jenis", kind],
+          ["Pembayaran", paymentMethod],
+          ["Pencatatan", recordingMethod],
+          ["Deadline", deadline || "Segera"],
+        ]}
+        confirmLabel="Ya, Simpan Pesanan"
+        onConfirm={() => {
+          setConfirmOpen(false);
+          if (onAddOrder({ product, qty, kind, deadline, note, paymentMethod, recordingMethod })) onDone();
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    )}
+    </>
   );
 }
 
@@ -115,17 +140,20 @@ function StockForm({ materials, arahAwal, fixedType, onAddLog, onDone }) {
   const [arah, setArah] = useState(arahAwal || "Masuk");
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   useEffect(() => {
     if (arahAwal) setArah(arahAwal);
   }, [arahAwal]);
   const mat = materials.find((m) => m.id === materialId);
   return (
+    <>
     <form
       className="gudang-form"
       style={{ padding: 20 }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (onAddLog({ materialId, type: arah, qty, note })) onDone();
+        if (!materialId || !(Number(qty) > 0)) return;
+        setConfirmOpen(true);
       }}
     >
       <div>
@@ -177,6 +205,26 @@ function StockForm({ materials, arahAwal, fixedType, onAddLog, onDone }) {
         </div>
       </div>
     </form>
+    {confirmOpen && (
+      <ConfirmModal
+        title={`Konfirmasi Catat Barang ${arah}`}
+        message="Stok gudang akan langsung diperbarui sesuai jumlah yang diinput."
+        details={[
+          ["Bahan Baku", mat ? mat.name : materialId],
+          ["Jenis Mutasi", arah === "Masuk" ? "Barang Masuk (+)" : "Barang Keluar (−)"],
+          ["Jumlah", `${qty} ${mat ? mat.unit : ""}`],
+          ["Keterangan", note || "-"],
+        ]}
+        tone={arah === "Keluar" ? "warn" : "primary"}
+        confirmLabel="Ya, Simpan Catatan"
+        onConfirm={() => {
+          setConfirmOpen(false);
+          if (onAddLog({ materialId, type: arah, qty, note })) onDone();
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    )}
+    </>
   );
 }
 

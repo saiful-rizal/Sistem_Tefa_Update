@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import ModalForm from "../components/ModalForm.jsx";
+import ConfirmModal from "../components/ConfirmModal.jsx";
 
 const UNITS = ["kg", "gr", "liter", "ml", "pcs", "butir", "pak"];
 const EMPTY = { name: "", unit: "kg", price: "", stock: "", minStock: "", shelfDays: "" };
@@ -13,14 +14,15 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   const [openAdd, setOpenAdd] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
   const [editId, setEditId] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null);
   const usedBy = (id) => products.filter((p) => (p.bom[id] || 0) > 0).map((p) => p.name);
   const list = materials.filter((m) => !q || (m.name + m.id).toLowerCase().includes(q.toLowerCase()));
   const low = materials.filter((m) => m.stock < (m.minStock || 0)).length;
   const value = materials.reduce((s, m) => s + m.stock * (m.price || 0), 0);
 
-  const submitAdd = (e) => { e.preventDefault(); if (onAdd(f)) { setF(EMPTY); setOpenAdd(false); } };
+  const submitAdd = (e) => { e.preventDefault(); if (!f.name.trim()) return; setConfirmModal({ type: "add" }); };
   const startEdit = (m) => { setEditId(m.id); setDraft({ name: m.name, unit: m.unit, price: m.price, minStock: m.minStock, shelfDays: m.shelfDays }); setOpenEdit(true); };
-  const saveEdit = () => { if (onEdit(editId, draft)) { setEditId(null); setOpenEdit(false); } };
+  const saveEdit = () => { setConfirmModal({ type: "edit" }); };
   const d = (k) => (e) => setDraft((x) => ({ ...x, [k]: e.target.value }));
   const u = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -77,8 +79,8 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
                   <td>{(m.shelfDays || "—") + " hari"}</td>
                   <td>{used.length ? used.join(", ") : <span style={{ color: "var(--faint)" }}>belum dipakai</span>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    <button className="icon-act" onClick={() => startEdit(m)}><Icon name="edit" size={13} /> Ubah</button>{" "}
-                    <button className="icon-act danger" onClick={() => { if (window.confirm(`Hapus bahan ${m.name}?`)) onDelete(m.id); }}><Icon name="trash" size={13} /> Hapus</button>
+                    <button type="button" className="icon-act" onClick={() => startEdit(m)}><Icon name="edit" size={13} /> Ubah</button>{" "}
+                    <button type="button" className="icon-act danger" onClick={() => setConfirmModal({ type: "delete", item: m })}><Icon name="trash" size={13} /> Hapus</button>
                   </td>
                 </tr>
               );
@@ -102,6 +104,61 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
         )}
         <div className="formula">Stok tidak diubah di sini. Tambah stok lewat <b>Barang Masuk</b>, kurangi lewat <b>Distribusi Bahan</b>, koreksi lewat <b>Stok Bahan Baku</b>. Bahan yang masih dipakai di resep tidak bisa dihapus.</div>
       </div>
+
+      {confirmModal && confirmModal.type === "add" && (
+        <ConfirmModal
+          title="Konfirmasi Tambah Bahan Baku"
+          message="Pastikan nama, satuan, dan harga bahan baku baru sudah benar."
+          details={[
+            ["Nama Bahan", f.name],
+            ["Satuan", f.unit],
+            ["Harga", rp(Number(f.price) || 0)],
+            ["Stok Awal", `${f.stock || 0} ${f.unit}`],
+          ]}
+          confirmLabel="Ya, Simpan Bahan"
+          onConfirm={() => {
+            setConfirmModal(null);
+            if (onAdd(f)) { setF(EMPTY); setOpenAdd(false); }
+          }}
+          onCancel={() => setConfirmModal(null)}
+        />
+      )}
+      {confirmModal && confirmModal.type === "edit" && (
+        <ConfirmModal
+          title="Simpan Perubahan Bahan?"
+          message="Data bahan baku akan diperbarui."
+          details={[
+            ["Nama Bahan", draft.name],
+            ["Satuan", draft.unit],
+            ["Harga", rp(Number(draft.price) || 0)],
+          ]}
+          confirmLabel="Ya, Perbarui"
+          onConfirm={() => {
+            setConfirmModal(null);
+            if (onEdit(editId, draft)) { setEditId(null); setOpenEdit(false); }
+          }}
+          onCancel={() => setConfirmModal(null)}
+        />
+      )}
+      {confirmModal && confirmModal.type === "delete" && (
+        <ConfirmModal
+          title={`Hapus Bahan ${confirmModal.item.name}?`}
+          message="Bahan yang dihapus akan hilang dari daftar bahan baku."
+          details={[
+            ["Kode", confirmModal.item.id],
+            ["Sisa Stok", `${fmtQty(confirmModal.item.stock)} ${confirmModal.item.unit}`],
+          ]}
+          tone="danger"
+          icon="trash"
+          confirmLabel="Ya, Hapus Bahan"
+          onConfirm={() => {
+            const id = confirmModal.item.id;
+            setConfirmModal(null);
+            onDelete(id);
+          }}
+          onCancel={() => setConfirmModal(null)}
+        />
+      )}
     </>
   );
 }

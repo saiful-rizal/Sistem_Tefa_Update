@@ -1,9 +1,11 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Icon from "../components/Icon.jsx";
+import ConfirmModal from "../components/ConfirmModal.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { scenarios, WEEKS } from "../lib/planner.js";
 
 export default function PerencanaanModule({ demandCaps = {}, plan, params, setParam, products, materials, approved, onApprove, onRevoke, go }) {
+  const [confirmAction, setConfirmAction] = useState(null);
   const sc = useMemo(() => scenarios(params, products, materials), [params, products, materials]);
   const m = plan.monthly;
   const isApproved = approved && approved.status === "approved";
@@ -58,12 +60,37 @@ export default function PerencanaanModule({ demandCaps = {}, plan, params, setPa
             <div className="formula" style={{ marginTop: 0 }}>Rencana masih draft. Admin Produksi belum melihat perintah kerja bulan ini.</div>
           )}
           <div className="module-actions" style={{ marginTop: 14, flexWrap: "wrap" }}>
-            <button className="primary-btn" disabled={plan.status !== "Optimal"} onClick={onApprove}><Icon name="check" size={14} /> {isApproved ? "Terbitkan ulang" : "Setujui & terbitkan"}</button>
-            {isApproved && <button className="pill" onClick={onRevoke}>Tarik rencana</button>}
-            <button className="pill" onClick={() => go("Pengajuan Bahan")}>Lihat pengajuan bahan</button>
+            <button type="button" className="primary-btn" disabled={plan.status !== "Optimal"} onClick={() => setConfirmAction("approve")}><Icon name="check" size={14} /> {isApproved ? "Terbitkan ulang" : "Setujui & terbitkan"}</button>
+            {isApproved && <button type="button" className="pill" onClick={() => setConfirmAction("revoke")}>Tarik rencana</button>}
+            <button type="button" className="pill" onClick={() => go("Pengajuan Bahan")}>Lihat pengajuan bahan</button>
           </div>
         </div>
       </div>
+
+      {confirmAction === "approve" && (
+        <ConfirmModal
+          title={isApproved ? "Terbitkan Ulang Rencana Bulanan?" : "Setujui & Terbitkan Rencana Bulanan?"}
+          message="Rencana ini akan menjadi perintah kerja resmi bagi Admin Produksi."
+          details={[
+            ["Modal bulanan", rp(plan.modal)],
+            ["Proyeksi omzet", rp(m.revenue)],
+            ["Estimasi laba", rp(m.profit)],
+          ]}
+          confirmLabel="Ya, Terbitkan"
+          onConfirm={() => { setConfirmAction(null); onApprove(); }}
+          onCancel={() => setConfirmAction(null)}
+        />
+      )}
+      {confirmAction === "revoke" && (
+        <ConfirmModal
+          title="Tarik Kembali Rencana ke Draft?"
+          message="Admin Produksi tidak lagi melihat perintah kerja bulan ini sampai rencana diterbitkan ulang."
+          tone="warn"
+          confirmLabel="Ya, Tarik ke Draft"
+          onConfirm={() => { setConfirmAction(null); onRevoke(); }}
+          onCancel={() => setConfirmAction(null)}
+        />
+      )}
 
       {plan.status === "Optimal" && (
         <>

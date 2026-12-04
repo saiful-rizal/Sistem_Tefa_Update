@@ -1,4 +1,4 @@
-﻿
+
 :root{
   --bg:#E9ECF2; --card:#fff; --line:#ECEFF5; --line2:#F1F4F9;
   --ink:#101828; --muted:#667085; --faint:#98A2B3;
@@ -199,7 +199,7 @@ tbody tr:last-child td{border-bottom:none}
 .st.wait{background:var(--amber-soft);color:var(--amber)}
 .cbx{width:16px;height:16px;border-radius:5px;border:1.5px solid #CBD2DD;appearance:none;cursor:pointer;position:relative}
 .cbx:checked{background:var(--green-dark);border-color:var(--green-dark)}
-.cbx:checked::after{content:'âœ“';color:#fff;font-size:10px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.cbx:checked::after{content:'\2713';color:#fff;font-size:10px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 
 .placeholder{margin:70px auto;text-align:center;max-width:420px}
 .ph-ico{width:64px;height:64px;border-radius:18px;background:var(--green-soft);color:var(--green-dark);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
@@ -473,11 +473,12 @@ body{font-size:17px;line-height:1.5}
 input[type=range]{accent-color:var(--green-dark);width:100%;height:32px}
 
 /* ---------- Alur kerja: pipeline horizontal ---------- */
-.alur{display:flex;gap:44px;overflow-x:auto;padding:6px 4px 14px;margin:0 0 4px}
-.alur-step{flex:1 0 230px;position:relative;align-items:center;gap:16px;padding:20px;min-height:96px;font-size:17px;border:2px solid #D5DCE8;border-radius:18px;background:#fff}
-.alur-step b{font-size:18px}.alur-step small{font-size:15px!important;color:var(--muted)!important;margin-top:4px!important}
-.alur-step:not(:last-child)::after{content:"→";position:absolute;right:-37px;top:50%;transform:translateY(-50%);font-size:28px;font-weight:800;color:var(--green-dark)}
-.alur-num{width:42px;height:42px;font-size:19px}
+.alur{display:flex;align-items:stretch;gap:12px;overflow-x:auto;padding:6px 2px 10px;margin:0 0 4px}
+.alur-step{flex:1 0 185px;position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:74px;font-size:14px;border:1px solid #D5DCE8;border-radius:14px;background:#fff;transition:border-color .16s,box-shadow .16s,transform .16s}
+.alur-step:hover{border-color:var(--green);box-shadow:0 6px 16px rgba(16,24,40,.06);transform:translateY(-1px)}
+.alur-step b{font-size:13.5px}.alur-step small{font-size:11.5px!important;color:var(--muted)!important;margin-top:2px!important;line-height:1.4}
+.alur-sep{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:28px;color:var(--green-dark);opacity:.8}
+.alur-num{width:30px;height:30px;font-size:13px}
 
 /* ---------- Pipeline produksi ---------- */
 .pipe{display:flex;list-style:none;overflow-x:auto;padding:12px 4px 20px;margin:0}
@@ -757,12 +758,12 @@ body{font-size:14px;line-height:1.45}
 .pcard-meta{font-size:12px}
 .alur-heading strong{font-size:15px}
 .alur-heading span{font-size:11px}
-.alur{gap:10px;padding:4px 2px 10px;margin-bottom:10px}
-.alur-step{flex-basis:175px;gap:10px;padding:12px;min-height:70px;font-size:13px;border-width:1px;border-radius:13px}
+.alur{gap:10px;padding:4px 2px 10px;margin-bottom:6px}
+.alur-step{flex-basis:180px;gap:12px;padding:13px 15px;min-height:72px;font-size:13px;border-width:1px;border-radius:14px}
 .alur-step b{font-size:13px}
-.alur-step small{font-size:11px!important;margin-top:2px!important}
-.alur-step:not(:last-child)::after{right:-11px;font-size:16px}
-.alur-num{width:28px;height:28px;font-size:13px}
+.alur-step small{font-size:11.5px!important;margin-top:2px!important}
+.alur-sep{width:24px}
+.alur-num{width:30px;height:30px;font-size:13px}
 .pipe-step{flex-basis:110px;padding:0 5px}
 .pipe-dot{width:48px;height:48px;font-size:18px;border-width:3px}
 .pipe-step:not(:last-child)::after{top:24px;left:calc(50% + 28px);right:calc(-50% + 28px);height:4px}
@@ -862,3 +863,141 @@ body{font-size:14px;line-height:1.45}
   .login-showcase-copy b{font-size:14px}
   .login-showcase-copy span{margin-top:3px;font-size:11px}
 }
+
+/* ============================================================
+   PEMBARUAN UX 3 ROLE: Login, Drawer Responsif, Hero & Alert
+   ============================================================ */
+.login-brand-row{display:flex;align-items:center;gap:12px}
+.login-subcopy{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:4px}
+.role-card-btn{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-align:left;transition:.16s}
+.role-card-btn:hover{border-color:var(--green);background:#F5FBF8;transform:translateY(-1px);box-shadow:0 8px 18px rgba(16,24,40,.07)}
+.role-card-ico{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--green-soft);color:var(--green-dark)}
+.role-card-btn.role-produksi .role-card-ico{background:#E8F4FA;color:#0E5A7A}
+.role-card-btn.role-kasir .role-card-ico{background:var(--amber-soft);color:#B45309}
+.role-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.role-card-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role-card-top strong{font-size:14px;color:var(--ink)}
+.role-card-tag{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#475467}
+.role-card-body small{font-size:11.5px;color:var(--muted);line-height:1.4}
+.role-card-arrow{color:var(--faint);flex-shrink:0}
+
+/* Sidebar enhancements & role accents */
+.sidebar .logo{justify-content:space-between;text-align:left;padding:2px 2px 12px}
+.logo-main{display:flex;align-items:center;gap:10px}
+.logo-badge{width:36px;height:36px;border-radius:10px;flex-shrink:0}
+.sidebar-close{display:none;width:32px;height:32px;border-radius:8px;align-items:center;justify-content:center;color:inherit;background:rgba(255,255,255,.12)}
+.sidebar-backdrop{display:none}
+.role-pill-box{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)}
+.shell.role-kasir .role-pill-box{background:#F4F7FA;border-color:var(--line)}
+.role-pill-box .role-badge{margin-top:0}
+.role-pill-sub{font-size:10.5px;color:#A8C8BC;font-weight:500}
+.shell.role-kasir .role-pill-sub{color:var(--muted)}
+.search-clear{display:flex;align-items:center;justify-content:center;padding:2px;color:inherit;opacity:.75}
+.search-clear:hover{opacity:1}
+.nav{width:100%;text-align:left}
+.nav-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Distinct sidebar tint for Admin Produksi */
+.shell.role-produksi .sidebar{background:#123544}
+.shell.role-produksi .nav.active{background:#1B5A72;box-shadow:inset -3px 0 #5CD3EE}
+.shell.role-produksi .nav-group-toggle.has-active{color:#8CE0F3}
+.shell.role-produksi .role-badge{background:rgba(92,211,238,.18);color:#A8ECFB}
+
+/* Topbar & mobile menu button */
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.mobile-menu-btn{display:none}
+.avatar.role-utama{background:#DCFCE7;color:#0B6B45}
+.avatar.role-produksi{background:#E0F2FE;color:#0369A1}
+.avatar.role-kasir{background:#FEF3C7;color:#B45309}
+
+/* Clickable stat cards */
+button.stat-clickable{width:100%;text-align:left;cursor:pointer;font-family:inherit}
+button.stat-clickable:hover{border-color:var(--green);transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,40,.08)}
+button.stat-clickable.green:hover{border-color:transparent;filter:brightness(1.04)}
+
+/* Hero banner & alert strips */
+.hero-banner{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;border-radius:18px;background:linear-gradient(135deg,#0B6B45 0%,#159A5B 100%);color:#fff;box-shadow:0 12px 26px rgba(11,107,69,.2);flex-wrap:wrap}
+.hero-banner.role-produksi{background:linear-gradient(135deg,#123544 0%,#1C5D78 100%);box-shadow:0 12px 26px rgba(18,53,68,.2)}
+.hero-eyebrow{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;background:rgba(255,255,255,.18);padding:3px 10px;border-radius:999px;margin-bottom:8px}
+.hero-banner h2{font-size:20px;font-weight:800;letter-spacing:-.2px;margin-bottom:4px}
+.hero-banner p{font-size:13px;color:rgba(255,255,255,.88);line-height:1.5;max-width:620px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hero-banner .primary-btn{background:#fff;color:#0B6B45;box-shadow:none}
+.hero-banner.role-produksi .primary-btn{color:#123544}
+.hero-banner .pill{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff}
+
+.action-alerts-grid{display:flex;flex-direction:column;gap:10px}
+.alert-strip{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:#fff;flex-wrap:wrap}
+.alert-strip>svg{flex-shrink:0}
+.alert-strip>div{flex:1;min-width:200px}
+.alert-strip b{display:block;font-size:13.5px}
+.alert-strip span{display:block;font-size:12px;margin-top:2px;opacity:.9}
+.alert-strip.warn{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.alert-strip.err{background:#FEF2F2;border-color:#FECACA;color:#991B1B}
+.alert-strip.info{background:#EFF6FF;border-color:#BFDBFE;color:#1E40AF}
+.alert-strip.ok{background:#ECFDF5;border-color:#A7F3D0;color:#065F46}
+
+/* Alur kerja copy & badge */
+.alur-step{justify-content:flex-start}
+.alur-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.alur-badge{align-self:flex-start;margin-top:4px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--amber-soft);color:var(--amber)}
+
+/* POS toolbar & category tabs */
+.pos-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pos-toolbar .pos-search{flex:1;min-width:200px}
+.pos-cat-tabs{display:flex;gap:6px;background:#fff;padding:4px;border-radius:11px;border:1px solid var(--line)}
+.pos-cat-btn{padding:7px 13px;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted);transition:.15s}
+.pos-cat-btn:hover{color:var(--ink);background:#F4F6FA}
+.pos-cat-btn.on{background:var(--green-dark);color:#fff}
+.pos-stepper .pos-del{border-color:#FECACA;color:var(--red);margin-left:2px}
+.pos-stepper .pos-del:hover{background:var(--red-soft);border-color:var(--red)}
+.pos-step-label{font-size:11.5px;font-weight:700;color:#344054;margin-bottom:6px}
+.pos-reason{text-align:center;color:var(--amber);font-weight:600;margin-top:2px}
+
+/* Presets row */
+.preset-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.preset-row>span{font-size:12px;font-weight:600;color:var(--muted)}
+.pill.selected-pill{background:var(--green-soft);border-color:var(--green);color:var(--green-dark);font-weight:700}
+
+/* Mobile & tablet slide-out drawer */
+@media(max-width:900px){
+  .mobile-menu-btn{display:flex}
+  .sidebar-close{display:flex}
+  .shell.role-kasir .sidebar-close{background:#F4F6FA;color:var(--ink)}
+  .sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:240}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:min(290px,86vw);max-height:100dvh;height:100dvh;z-index:250;transform:translateX(-105%);transition:transform .22s ease;box-shadow:0 20px 50px rgba(16,24,40,.28);border-bottom:0;padding:18px 14px}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar > .role-pill-box{overflow:visible;margin-top:0}
+  .sidebar > .nav-tree{flex:1;overflow-y:auto;padding-right:2px}
+  .sidebar > .nav-bottom{margin-top:auto}
+  .top-right .user-meta{display:none}
+  .top-right .user{display:flex;padding:0}
+  .hero-banner{padding:16px}
+  .hero-banner h2{font-size:17px}
+  .pos-toolbar{flex-direction:column;align-items:stretch}
+  .pos-cat-tabs{justify-content:space-between}
+  .pos-cat-btn{flex:1;text-align:center}
+}
+
+/* ---------- ConfirmModal & Pending Deletion ---------- */
+.confirm-modal{width:min(480px,100%)}
+.modal-title-icon.tone-primary{background:var(--green-soft);color:var(--green-dark)}
+.modal-title-icon.tone-warn{background:var(--amber-soft);color:var(--amber)}
+.modal-title-icon.tone-danger{background:var(--red-soft);color:var(--red)}
+.confirm-body{padding:18px 20px}
+.confirm-details{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:#F8FAFC;border:1px solid var(--line);border-radius:12px}
+.confirm-detail-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px}
+.confirm-detail-row span{color:var(--muted)}
+.confirm-detail-row b{color:var(--ink);text-align:right}
+.confirm-note{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.5}
+.confirm-note svg{flex-shrink:0;margin-top:2px}
+.confirm-note.tone-primary{background:var(--green-soft);color:var(--green-dark)}
+.confirm-note.tone-warn{background:var(--amber-soft);color:#92400E}
+.confirm-note.tone-danger{background:var(--red-soft);color:#991B1B}
+.confirm-footer{justify-content:flex-end}
+.confirm-btn-danger{background:var(--red)!important;box-shadow:0 7px 14px rgba(220,38,38,.2)}
+.confirm-btn-danger:hover{background:#B91C1C!important}
+.confirm-btn-warn{background:var(--amber)!important;box-shadow:0 7px 14px rgba(217,119,6,.2)}
+.confirm-btn-warn:hover{background:#B45309!important}
+.row-pending-del td{background:#FFFBEB!important}
+.icon-act:disabled{opacity:.55;cursor:not-allowed}

@@ -35,6 +35,10 @@ const ICONS = {
   list: <g><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12" /><circle cx="4.5" cy="6.5" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="17.5" r="1" fill="currentColor" stroke="none" /></g>,
   trash: <g><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6.5 7l.8 12.5h9.4L17.5 7" /></g>,
   edit: <g><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z" /><path d="m14.5 7.5 3 3" /></g>,
+  menu: <g><path d="M4 7h16M4 12h16M4 17h16" /></g>,
+  close: <g><path d="M6 6l12 12M18 6L6 18" /></g>,
+  alert: <g><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><circle cx="12" cy="16" r=".8" fill="currentColor" stroke="none" /></g>,
+  clock: <g><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></g>,
 };
 
 export default function Icon({ name, size = 18, style }) {

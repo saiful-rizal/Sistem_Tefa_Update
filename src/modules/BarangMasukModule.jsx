@@ -1,14 +1,20 @@
 import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
+import ConfirmModal from "../components/ConfirmModal.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function BarangMasukModule({ materials, logs, plan, onAddLog }) {
   const [openMasuk, setOpenMasuk] = useState(false);
   const [f, setF] = useState({ materialId: materials[0] ? materials[0].id : "", qty: "", note: "" });
+  const [confirmAdd, setConfirmAdd] = useState(false);
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "" };
   const masuk = logs.filter((l) => l.type === "Masuk");
   const saran = (plan && plan.shopping ? plan.shopping : []).filter((s) => s.buy > 0);
-  const submitMasuk = (e) => { e.preventDefault(); if (onAddLog({ materialId: f.materialId, type: "Masuk", qty: f.qty, note: f.note })) { setF({ ...f, qty: "", note: "" }); setOpenMasuk(false); } };
+  const submitMasuk = (e) => { e.preventDefault(); if (!f.materialId || !(Number(f.qty) > 0)) return; setConfirmAdd(true); };
+  const doAdd = () => {
+    setConfirmAdd(false);
+    if (onAddLog({ materialId: f.materialId, type: "Masuk", qty: f.qty, note: f.note })) { setF({ ...f, qty: "", note: "" }); setOpenMasuk(false); }
+  };
   return (
     <>
       <div className="module-grid two">
@@ -43,6 +49,20 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog }) {
             {masuk.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>+ {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.note}</td></tr>))}</tbody>
         </table></div>
       </div>
+      {confirmAdd && (
+        <ConfirmModal
+          title="Konfirmasi Barang Masuk"
+          message="Stok bahan baku di gudang akan bertambah sesuai jumlah berikut."
+          details={[
+            ["Bahan Baku", mat(f.materialId).name],
+            ["Jumlah Masuk", `+ ${f.qty} ${mat(f.materialId).unit}`],
+            ["Keterangan", f.note || "Pembelian atau restock"],
+          ]}
+          confirmLabel="Ya, Tambah Stok"
+          onConfirm={doAdd}
+          onCancel={() => setConfirmAdd(false)}
+        />
+      )}
     </>
   );
 }

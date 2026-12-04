@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import HelpModal from "./components/HelpModal.jsx";
+import ConfirmModal from "./components/ConfirmModal.jsx";
 import Icon from "./components/Icon.jsx";
 import Dashboard from "./modules/Dashboard.jsx";
 import DashboardProduksi from "./modules/DashboardProduksi.jsx";
@@ -61,9 +62,13 @@ export default function App() {
   const [trx, setTrx] = useState(() => loadLocal("tefa-trx", demoData.transactions));
   const [runs, setRuns] = useState(() => loadLocal("tefa-runs", []));
   const [audit, setAudit] = useState(() => loadLocal("tefa-audit", []));
+  const [deleteRequests, setDeleteRequests] = useState(() => loadLocal("tefa-delete-requests", []));
   const [mode, setMode] = useState("harian");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState(() => loadLocal("tefa-notif-prefs", { deadline: true, lowStock: true, solver: true }));
   const [toast, setToast] = useState(null);
 
   useEffect(() => saveLocal("tefa-params", params), [params]);
@@ -80,7 +85,9 @@ export default function App() {
   useEffect(() => saveLocal("tefa-waste", waste), [waste]);
   useEffect(() => saveLocal("tefa-trx", trx), [trx]);
   useEffect(() => saveLocal("tefa-runs", runs), [runs]);
+  useEffect(() => saveLocal("tefa-delete-requests", deleteRequests), [deleteRequests]);
   useEffect(() => saveLocal("tefa-session", session), [session]);
+  useEffect(() => saveLocal("tefa-notif-prefs", notifPrefs), [notifPrefs]);
 
   const res = useMemo(() => solveMILP(params, materials, products), [params, materials, products]);
   const stokJadi = useMemo(() => overview({ products, batches, sales, approved }), [products, batches, sales, approved]);
@@ -135,8 +142,84 @@ export default function App() {
   };
   const logout = () => {
     logAudit("Logout", session ? session.username : "");
+    setLogoutConfirmOpen(false);
     setSession(null);
     setPage("Dashboard");
+  };
+  const requestLogout = () => setLogoutConfirmOpen(true);
+
+  const performHardDelete = (targetType, targetId) => {
+    if (targetType === "order") setOrders((prev) => prev.filter((x) => x.id !== targetId));
+    else if (targetType === "realisasi") setRealisasi((prev) => prev.filter((x) => x.id !== targetId));
+    else if (targetType === "run") setRuns((prev) => prev.filter((x) => x.id !== targetId));
+    else if (targetType === "log") setLogs((prev) => prev.filter((x) => x.id !== targetId));
+    else if (targetType === "request") setRequests((prev) => prev.filter((x) => x.id !== targetId));
+  };
+
+  const requestOrDelete = ({ targetType, targetLabel, targetId, summary, reason }) => {
+    if (!guard("data.delete.request", "Anda tidak memiliki izin untuk menghapus data ini.")) return false;
+    if (can(roleId, "data.delete.validate")) {
+      performHardDelete(targetType, targetId);
+      setDeleteRequests((prev) =>
+        prev.map((dr) =>
+          dr.targetType === targetType && dr.targetId === targetId && dr.status === "Menunggu"
+            ? { ...dr, status: "Disetujui", decidedBy: who, decidedAt: new Date().toISOString() }
+            : dr
+        )
+      );
+      logAudit("Hapus data permanen", `${targetLabel}: ${summary}`);
+      notify(`${targetLabel} berhasil dihapus.`);
+      return true;
+    }
+    const alreadyPending = deleteRequests.some(
+      (dr) => dr.targetType === targetType && dr.targetId === targetId && dr.status === "Menunggu"
+    );
+    if (alreadyPending) {
+      notify("Permintaan hapus untuk data ini sudah dikirim dan menunggu validasi Admin Utama.", "error");
+      return false;
+    }
+    const req = {
+      id: "DEL" + Date.now() + Math.floor(Math.random() * 90),
+      targetType,
+      targetLabel,
+      targetId,
+      summary,
+      reason: reason || "Dihapus oleh " + who,
+      requestedBy: who,
+      requestedRole: role.label,
+      requestedAt: new Date().toISOString(),
+      status: "Menunggu",
+      decidedBy: null,
+      decidedAt: null,
+    };
+    setDeleteRequests((prev) => [req, ...prev].slice(0, 200));
+    logAudit("Ajukan hapus data", `${targetLabel}: ${summary}${reason ? ` (${reason})` : ""}`);
+    notify("Permintaan hapus dikirim ke Admin Utama. Data belum terhapus sebelum divalidasi.");
+    return true;
+  };
+
+  const validateDeleteRequest = (deleteReqId, approve) => {
+    if (!guard("data.delete.validate", "Hanya Admin Utama yang dapat memvalidasi penghapusan data.")) return false;
+    const dr = deleteRequests.find((x) => x.id === deleteReqId);
+    if (!dr || dr.status !== "Menunggu") return false;
+    if (approve) performHardDelete(dr.targetType, dr.targetId);
+    setDeleteRequests((prev) =>
+      prev.map((x) =>
+        x.id === deleteReqId
+          ? { ...x, status: approve ? "Disetujui" : "Ditolak", decidedBy: who, decidedAt: new Date().toISOString() }
+          : x
+      )
+    );
+    logAudit(
+      approve ? "Validasi hapus disetujui" : "Validasi hapus ditolak",
+      `${dr.targetLabel}: ${dr.summary}`
+    );
+    notify(
+      approve
+        ? `Divalidasi: ${dr.targetLabel} telah dihapus permanen.`
+        : `Penghapusan ditolak. Data ${dr.targetLabel} tetap dipertahankan.`
+    );
+    return true;
   };
   useEffect(() => {
     if (!toast) return undefined;
@@ -155,6 +238,7 @@ export default function App() {
     setWaste(resetDemoData.waste);
     setTrx(resetDemoData.transactions);
     setRuns([]);
+    setDeleteRequests([]);
     setRequests(resetDemoData.requests);
     setParams(DEFAULTS);
     setMaterials(MATERIALS_DEFAULT);
@@ -667,18 +751,48 @@ export default function App() {
   };
 
   const canFinance = can(roleId, "finance.view");
+  const canDeleteData = can(roleId, "data.delete.request");
+  const canValidateDelete = can(roleId, "data.delete.validate");
+  const pendingDeleteCount = deleteRequests.filter((d) => d.status === "Menunggu").length;
+  const pendingDeleteKeys = useMemo(() => {
+    const map = {};
+    deleteRequests.forEach((d) => {
+      if (d.status === "Menunggu") map[`${d.targetType}:${d.targetId}`] = d;
+    });
+    return map;
+  }, [deleteRequests]);
+  const pendingReqCount = requests.filter((r) => r.status === (roleId === "utama" ? "Menunggu" : "Disetujui")).length;
+  const activeOrdersCount = orders.filter((o) => !["Selesai", "Dibatalkan"].includes(o.status)).length;
+  const soonOrExpiredCount = Object.values(stokJadi || {}).filter((c) => c && (c.expiredQty > 0 || c.soon > 0)).length;
   const badges = {
-    "Pengajuan Bahan": requests.filter((r) => r.status === (roleId === "utama" ? "Menunggu" : "Disetujui")).length || null,
-    Pesanan: orders.filter((o) => !["Selesai", "Dibatalkan"].includes(o.status)).length ? orders.filter((o) => !["Selesai", "Dibatalkan"].includes(o.status)).length + " aktif" : null,
-    Optimasi: "MILP",
+    "Pengajuan Bahan": pendingReqCount || null,
+    "Validasi Hapus": pendingDeleteCount || null,
+    Pesanan: activeOrdersCount ? activeOrdersCount + " aktif" : null,
   };
-  const notifCount = 1 + lowStockCount + (res.status !== "Optimal" ? 1 : 0);
+  const notifCount =
+    (lowStockCount > 0 ? 1 : 0) +
+    (roleId === "utama" && pendingReqCount > 0 ? 1 : 0) +
+    (roleId === "utama" && pendingDeleteCount > 0 ? 1 : 0) +
+    (roleId === "produksi" && pendingReqCount > 0 ? 1 : 0) +
+    ((roleId === "kasir" || roleId === "produksi") && soonOrExpiredCount > 0 ? 1 : 0) +
+    (activeOrdersCount > 0 ? 1 : 0) +
+    (roleId === "utama" ? 1 : 0);
 
   if (!session) return <Login onLogin={login} />;
 
   return (
     <div className={"shell role-" + roleId}>
-      <Sidebar page={page} setPage={navigate} goParams={goParams} lowStockCount={lowStockCount} allowedPages={role.pages} role={role} badges={badges} />
+      <Sidebar
+        page={page}
+        setPage={navigate}
+        lowStockCount={lowStockCount}
+        allowedPages={role.pages}
+        role={role}
+        badges={badges}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        onRequestLogout={requestLogout}
+      />
       <main className="main">
         <Topbar
           page={page}
@@ -688,20 +802,22 @@ export default function App() {
           setHelpOpen={setHelpOpen}
           setPage={navigate}
           notifCount={notifCount}
-          notificationProps={{ res, lowStockCount, materials, coverage }}
+          notificationProps={{ res, lowStockCount, materials, coverage, requests, orders, stokJadi, pendingDeleteCount }}
           role={role}
           user={session}
-          onLogout={logout}
+          onLogout={requestLogout}
+          onOpenMobileMenu={() => setMobileMenuOpen((v) => !v)}
         />
         {page === "Dashboard" && roleId === "produksi" ? (
           <DashboardProduksi
             stokJadi={stokJadi} approved={approved} materials={materials} coverage={coverage} orders={orders} requests={requests}
-            realisasi={realisasi} go={navigate} onAddLog={addStockLog} onAddOrder={addOrder} onUpdateOrderStatus={updateOrderStatus}
+            realisasi={realisasi} runs={runs} params={params} go={navigate} onAddLog={addStockLog} onAddOrder={addOrder} onUpdateOrderStatus={updateOrderStatus}
+            canDeleteData={canDeleteData} canValidateDelete={canValidateDelete} pendingDeleteKeys={pendingDeleteKeys} pendingDeleteCount={pendingDeleteCount} onRequestDelete={requestOrDelete}
           />
         ) : page === "Dashboard" && roleId === "kasir" ? (
           <Dashboard
             params={params} set={set} reset={reset} goParams={goParams} goGudang={goGudang}
-            res={res} coverage={coverage} materials={materials} orders={orders}
+            res={res} coverage={coverage} materials={materials} orders={orders} requests={requests}
             lowStockCount={lowStockCount} stockValue={stockValue} chartData={chartData}
             mode={mode} setMode={setMode} tiles={tiles} SLIDERS={SLIDERS}
             barRow={barRow} totalUnit={totalUnit} deltaStr={deltaStr} modalPct={modalPct}
@@ -758,6 +874,10 @@ export default function App() {
             onDiscard={discardExpired}
             demandCaps={demandCaps}
             trx={trx} onCheckout={checkout} runs={runs} onStartRun={startRun} onAdvanceRun={advanceRun} onCancelRun={cancelRun}
+            notify={notify} notifPrefs={notifPrefs} setNotifPrefs={setNotifPrefs}
+            deleteRequests={deleteRequests} pendingDeleteKeys={pendingDeleteKeys}
+            canDeleteData={canDeleteData} canValidateDelete={canValidateDelete}
+            onRequestDelete={requestOrDelete} onValidateDelete={validateDeleteRequest}
           />
         ) : (
           <Dashboard
@@ -770,6 +890,7 @@ export default function App() {
             coverage={coverage}
             materials={materials}
             orders={orders}
+            requests={requests}
             lowStockCount={lowStockCount}
             stockValue={stockValue}
             chartData={chartData}
@@ -789,17 +910,41 @@ export default function App() {
             approved={approved}
             go={navigate}
             roleId={roleId}
+            trx={trx}
             onUpdateOrderStatus={updateOrderStatus}
+            canDeleteData={canDeleteData}
+            canValidateDelete={canValidateDelete}
+            pendingDeleteKeys={pendingDeleteKeys}
+            pendingDeleteCount={pendingDeleteCount}
+            onRequestDelete={requestOrDelete}
           />
         )}
       </main>
       {helpOpen && (
         <HelpModal
+          roleId={roleId}
           onClose={() => setHelpOpen(false)}
           onNavigate={(target) => {
             setHelpOpen(false);
             navigate(target);
           }}
+        />
+      )}
+      {logoutConfirmOpen && (
+        <ConfirmModal
+          title={`Keluar dari akun ${role.label}?`}
+          message="Pastikan seluruh transaksi dan input data yang sedang dikerjakan sudah tersimpan."
+          details={[
+            ["Pengguna aktif", who],
+            ["Peran", role.label],
+          ]}
+          note="Semua data tetap tersimpan otomatis di browser perangkat ini."
+          tone="warn"
+          icon="logout"
+          confirmLabel="Ya, Keluar Akun"
+          cancelLabel="Tetap di Sini"
+          onConfirm={logout}
+          onCancel={() => setLogoutConfirmOpen(false)}
         />
       )}
       {toast && (

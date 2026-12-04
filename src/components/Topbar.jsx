@@ -2,6 +2,36 @@ import React from "react";
 import Icon from "./Icon.jsx";
 import NotificationPanel from "./NotificationPanel.jsx";
 
+const PAGE_LABELS = {
+  Dashboard: "Beranda",
+  "Perencanaan Modal": "Rencana Modal Bulanan",
+  "Biaya & Kapasitas": "Kapasitas & Biaya",
+  Optimasi: "Simulasi Target Harian",
+  "Frekuensi Produksi": "Jadwal 1x vs 2x",
+  Peramalan: "Prediksi Permintaan",
+  "Bahan Baku": "Stok Bahan Baku",
+  "Pengajuan Bahan": "Pengajuan Belanja Bahan",
+  "Barang Masuk": "Catat Barang Masuk",
+  "Distribusi Bahan": "Bahan Keluar (Dapur)",
+  "Pengelolaan Bahan Baku": "Daftar & Harga Bahan",
+  "Riwayat Mutasi": "Riwayat Keluar-Masuk",
+  "Rencana Produksi": "Perintah Kerja & Realisasi",
+  "Proses Produksi": "Proses 8 Tahap Dapur",
+  Penjadwalan: "Jadwal Mingguan",
+  "Stok Barang Jadi": "Stok Roti Siap Jual",
+  Pesanan: "Pesanan Pelanggan",
+  "Kasir POS": "Kasir POS",
+  "Riwayat Penjualan": "Riwayat Transaksi",
+  Laporan: "Laporan Keuangan",
+  "Laporan Produksi": "Laporan Produksi",
+  "Master Data": "Produk & Resep",
+  "Validasi Hapus": "Validasi Hapus Data",
+  "Hak Akses": "Peran & Log Aktivitas",
+  Pengaturan: "Pengaturan Sistem",
+  Bantuan: "Panduan Penggunaan",
+  Keluar: "Keluar",
+};
+
 export default function Topbar({
   page,
   notify,
@@ -14,17 +44,32 @@ export default function Topbar({
   role,
   user,
   onLogout,
+  onOpenMobileMenu,
 }) {
-  const pageLabel = page === "Kasir POS" && role.id === "kasir" ? "Kasir Tefa Bakery" : page;
+  const pageLabel = PAGE_LABELS[page] || page;
   return (
     <header className="topbar">
-      <div className="crumbs"><span>TEFA Bakery</span><span className="sep">&rsaquo;</span><b>{pageLabel}</b></div>
+      <div className="topbar-left">
+        {onOpenMobileMenu && (
+          <button type="button" className="icon-btn mobile-menu-btn" aria-label="Buka menu navigasi" onClick={onOpenMobileMenu}>
+            <Icon name="menu" size={18} />
+          </button>
+        )}
+        <div className="crumbs">
+          <span>TEFA Bakery</span>
+          <span className="sep">&rsaquo;</span>
+          <b>{pageLabel}</b>
+        </div>
+      </div>
+
       <div className="top-right">
-        <button className="icon-btn" aria-label="Buka bantuan" onClick={() => setHelpOpen(true)}><Icon name="help" size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="Buka panduan" title="Panduan Cepat" onClick={() => setHelpOpen(true)}>
+          <Icon name="help" size={16} />
+        </button>
         <div className="notification-wrap">
-          <button className="icon-btn" aria-label="Buka notifikasi" onClick={() => setNotificationsOpen((v) => !v)}>
+          <button type="button" className="icon-btn" aria-label="Buka notifikasi" title="Notifikasi" onClick={() => setNotificationsOpen((v) => !v)}>
             <Icon name="bell" size={16} />
-            <span className="notification-dot">{notifCount}</span>
+            {notifCount > 0 && <span className="notification-dot">{notifCount}</span>}
           </button>
           {notificationsOpen && (
             <NotificationPanel
@@ -33,27 +78,33 @@ export default function Topbar({
                 setNotificationsOpen(false);
                 setPage(target);
               }}
+              roleId={role.id}
               {...notificationProps}
             />
           )}
         </div>
         <div className="user">
-          <div className="avatar">{role.initials}</div>
-          <div>
+          <div className={"avatar role-" + role.id}>{role.initials}</div>
+          <div className="user-meta">
             <div className="user-name">{user.name}</div>
             <div className="role-select">{role.label}</div>
           </div>
-          <button className="icon-btn" aria-label="Keluar" title="Keluar" onClick={onLogout}><Icon name="logout" size={15} /></button>
+          <button type="button" className="icon-btn" aria-label="Keluar" title="Ganti Akun / Keluar" onClick={onLogout}>
+            <Icon name="logout" size={15} />
+          </button>
         </div>
-        <button
-          className="btn-export"
-          onClick={() => {
-            notify("Dialog cetak laporan dibuka.");
-            window.print();
-          }}
-        >
-          <Icon name="download" size={15} /> Export Laporan
-        </button>
+        {role.id !== "kasir" && (
+          <button
+            type="button"
+            className="btn-export"
+            onClick={() => {
+              notify("Dialog cetak halaman dibuka.");
+              window.print();
+            }}
+          >
+            <Icon name="download" size={15} /> Cetak
+          </button>
+        )}
       </div>
     </header>
   );

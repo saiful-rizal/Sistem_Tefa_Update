@@ -1,6 +1,7 @@
-import AlurKerja from "../components/AlurKerja.jsx";
 import React, { useState } from "react";
+import AlurKerja from "../components/AlurKerja.jsx";
 import Icon from "../components/Icon.jsx";
+import ConfirmModal from "../components/ConfirmModal.jsx";
 import ChartCard from "../components/ChartCard.jsx";
 import DashboardTrendChart from "../components/DashboardTrendChart.jsx";
 import OrdersCard from "../components/OrdersCard.jsx";
@@ -10,7 +11,14 @@ import { stockStatusClass } from "../lib/solver.js";
 import { can } from "../lib/roles.js";
 import { localYmd } from "../lib/stokjadi.js";
 
-const statusOf = (c) => (c.expiredQty > 0 ? ["err", "Ada yang kedaluwarsa"] : c.soon > 0 ? ["warn", "Segera jual"] : c.fresh > 0 ? ["ok", "Aman"] : ["warn", "Stok kosong"]);
+const statusOf = (c) =>
+  c.expiredQty > 0
+    ? ["err", "Ada kedaluwarsa"]
+    : c.soon > 0
+      ? ["warn", "Segera jual"]
+      : c.fresh > 0
+        ? ["ok", "Siap jual"]
+        : ["warn", "Stok kosong"];
 
 export default function Dashboard({
   params,
@@ -22,6 +30,7 @@ export default function Dashboard({
   coverage,
   materials,
   orders,
+  requests = [],
   lowStockCount,
   stockValue,
   chartData,
@@ -46,203 +55,375 @@ export default function Dashboard({
   sales = [],
   stokJadi = {},
   products = [],
-  onSale,
   onUpdateOrderStatus,
+  canDeleteData = false,
+  canValidateDelete = false,
+  pendingDeleteKeys = {},
+  pendingDeleteCount = 0,
+  onRequestDelete,
 }) {
-  const [saleQty, setSaleQty] = useState({});
-
-  // ---------- Kasir dashboard: sederhana, fokus penjualan ----------
+  const [confirmReset, setConfirmReset] = useState(false);
+  // ---------- Dashboard Kasir: cepat, jelas, fokus penjualan ----------
   if (kasirView) {
     const today = localYmd();
+    const todayTrx = trx.filter((t) => t.date === today);
     const todaySales = (sales || []).filter((s) => s.date === today);
     const todaySold = todaySales.reduce((s, x) => s + x.qty, 0);
-    const todayRevenue = trx.filter((t) => t.date === today).reduce((sum, t) => sum + t.total, 0);
+    const todayRevenue = todayTrx.reduce((sum, t) => sum + t.total, 0);
+    const totalFresh = Object.values(stokJadi || {}).reduce((s, c) => s + (c.fresh || 0), 0);
+    const totalSoon = Object.values(stokJadi || {}).reduce((s, c) => s + (c.soon || 0), 0);
+    const totalExpired = Object.values(stokJadi || {}).reduce((s, c) => s + (c.expiredQty || 0), 0);
+    const activeOrders = orders.filter((o) => !["Selesai", "Dibatalkan"].includes(o.status));
     const lowStock = materials.filter((m) => {
       const c = coverage[m.id];
       return c && (c.status === "Kritis" || c.status === "Habis");
     });
 
+    const kasirAlerts = {
+      ...(activeOrders.length > 0 ? { Pesanan: `${activeOrders.length} aktif` } : {}),
+      ...(totalExpired > 0 || totalSoon > 0 ? { "Stok Barang Jadi": totalExpired > 0 ? `${totalExpired} kedaluwarsa` : `${totalSoon} segera jual` } : {}),
+    };
+
     return (
       <div className="dashboard-page dashboard-kasir-home">
         <div className="page-head">
           <div>
-            <h1>Dashboard Kasir</h1>
-            <div className="sub">Pantau penjualan hari ini, catat transaksi, dan lihat stok roti siap jual.</div>
-            <span className="demo-badge">Termasuk data simulasi awal</span>
+            <h1>Beranda Kasir</h1>
+            <div className="sub">Layani transaksi pelanggan, pantau stok roti siap jual, dan kelola pesanan masuk.</div>
           </div>
           <div className="head-actions">
-            <span className="chip-status ok"><span className="dot"></span>{todaySold} pcs terjual</span>
-            <span className="chip-status ok"><span className="dot"></span>Rp {todayRevenue.toLocaleString("id-ID")}</span>
+            <QuickAdd materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} preset="pesanan" />
+            <button type="button" className="primary-btn" onClick={() => go("Kasir POS")}>
+              <Icon name="wallet" size={16} /> Buka Kasir POS
+            </button>
           </div>
         </div>
 
-        <section className="stat-grid">
-          <div className="card stat">
+        <section className="hero-banner role-kasir">
+          <div>
+            <span className="hero-eyebrow">Front Office TEFA Bakery</span>
+            <h2>Siap melayani penjualan hari ini</h2>
+            <p>
+              {todayTrx.length > 0
+                ? `Sudah tercatat ${todayTrx.length} transaksi (${todaySold} pcs) senilai ${rp(todayRevenue)} hari ini.`
+                : "Belum ada transaksi hari ini. Tekan Buka Kasir POS untuk mulai mencatat penjualan."}
+            </p>
+          </div>
+          <div className="hero-actions">
+            <button type="button" className="primary-btn big" onClick={() => go("Kasir POS")}>
+              <Icon name="wallet" size={18} /> Mulai Transaksi Kasir
+            </button>
+            <button type="button" className="pill" onClick={() => go("Riwayat Penjualan")}>
+              Lihat Riwayat
+            </button>
+          </div>
+        </section>
+
+        {(totalExpired > 0 || totalSoon > 0) && (
+          <div className={"alert-strip " + (totalExpired > 0 ? "err" : "warn")}>
+            <Icon name="alert" size={18} />
+            <div>
+              <b>{totalExpired > 0 ? `${totalExpired} pcs roti sudah kedaluwarsa` : `${totalSoon} pcs roti harus segera dijual hari ini`}</b>
+              <span>{totalExpired > 0 ? "Pisahkan roti yang lewat masa simpan agar tidak terjual ke pelanggan." : "Tawarkan produk ini terlebih dahulu di etalase."}</span>
+            </div>
+            <button type="button" className="pill" onClick={() => go("Stok Barang Jadi")}>Cek Stok Roti</button>
+          </div>
+        )}
+
+        <section className="module-grid four">
+          <button type="button" className="card stat stat-clickable green" onClick={() => go("Riwayat Penjualan")}>
+            <div className="stat-top">
+              <div className="stat-ico"><Icon name="wallet" size={19} /></div>
+              <div>
+                <div className="stat-title">Omzet Hari Ini</div>
+                <div className="stat-sub">{todayTrx.length} transaksi • {todaySold} pcs</div>
+              </div>
+            </div>
+            <div className="stat-val">{rp(todayRevenue)}</div>
+            <div className="stat-foot"><span>Lihat riwayat transaksi</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+          </button>
+
+          <button type="button" className="card stat stat-clickable" onClick={() => go("Stok Barang Jadi")}>
             <div className="stat-top">
               <div className="stat-ico"><Icon name="bread" size={19} /></div>
               <div>
-                <div className="stat-title">Stok Siap Jual</div>
-                <div className="stat-sub">Total roti yang bisa dijual sekarang</div>
+                <div className="stat-title">Roti Siap Jual</div>
+                <div className="stat-sub">Total stok layak jual di etalase</div>
               </div>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
             </div>
-            <div className="stat-val">{Object.values(stokJadi || {}).reduce((s, c) => s + (c.fresh || 0), 0)}<small> pcs</small></div>
-            <div className="stat-foot" onClick={() => go("Stok Barang Jadi")}><span>Lihat detail stok <Icon name="arrowR" size={13} /></span></div>
-          </div>
-          <div className="card stat">
+            <div className="stat-val">{totalFresh}<small> pcs</small></div>
+            <div className="stat-foot"><span>Cek masa simpan</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+          </button>
+
+          <button type="button" className="card stat stat-clickable" onClick={() => go("Pesanan")}>
             <div className="stat-top">
               <div className="stat-ico"><Icon name="receipt" size={19} /></div>
               <div>
                 <div className="stat-title">Pesanan Aktif</div>
-                <div className="stat-sub">Pesanan pelanggan yang belum selesai</div>
+                <div className="stat-sub">Menunggu atau sedang diproses</div>
               </div>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
             </div>
-            <div className="stat-val">{orders.filter((o) => !["Selesai", "Dibatalkan"].includes(o.status)).length}<small> pesanan</small></div>
-            <div className="stat-foot" onClick={() => go("Pesanan")}><span>Kelola pesanan <Icon name="arrowR" size={13} /></span></div>
-          </div>
-          <div className="card stat">
+            <div className="stat-val">{activeOrders.length}<small> pesanan</small></div>
+            <div className="stat-foot"><span>Kelola pesanan</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+          </button>
+
+          <button type="button" className="card stat stat-clickable" onClick={() => go("Bahan Baku")}>
             <div className="stat-top">
               <div className="stat-ico"><Icon name="box" size={19} /></div>
               <div>
-                <div className="stat-title">Bahan Baku</div>
-                <div className="stat-sub">Lihat ketersediaan bahan di gudang</div>
+                <div className="stat-title">Bahan Gudang</div>
+                <div className="stat-sub">Informasi ketersediaan bahan</div>
               </div>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
             </div>
-            <div className="stat-val">{lowStock.length > 0 ? `${lowStock.length} kritis` : "Aman"}<small> bahan</small></div>
-            <div className="stat-foot" onClick={() => go("Bahan Baku")}><span>Lihat bahan baku <Icon name="arrowR" size={13} /></span></div>
-          </div>
+            <div className="stat-val">{lowStock.length > 0 ? `${lowStock.length} kritis` : "Aman"}</div>
+            <div className="stat-foot"><span>Lihat bahan baku</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+          </button>
         </section>
 
-        <AlurKerja roleId="kasir" go={go} />
+        <AlurKerja roleId="kasir" go={go} alerts={kasirAlerts} />
+
+        <div className="module-grid two">
+          <section className="card">
+            <div className="module-card-title">
+              <div>
+                <h3>Stok Roti Siap Jual</h3>
+                <p>Klik Buka Kasir POS untuk melayani pembeli secara langsung.</p>
+              </div>
+              <button type="button" className="primary-btn" onClick={() => go("Kasir POS")}>
+                <Icon name="wallet" size={15} /> Kasir POS
+              </button>
+            </div>
+            <div className="data-table-wrap">
+              <table className="data-table" style={{ minWidth: 0 }}>
+                <thead><tr><th>Produk</th><th>Siap jual</th><th>Status</th></tr></thead>
+                <tbody>
+                  {(products || []).map((p) => {
+                    const c = (stokJadi || {})[p.id];
+                    const [cls, text] = statusOf(c || { expiredQty: 0, soon: 0, fresh: 0, shelf: 0 });
+                    return (
+                      <tr key={p.id}>
+                        <td><b>{p.name.replace("Roti Kering ", "Kue Kering ")}</b><small style={{ display: "block", color: "var(--muted)" }}>{rp(p.price)} / pcs</small></td>
+                        <td><b>{c ? c.fresh : 0} pcs</b></td>
+                        <td><span className={"chip-status " + cls}><span className="dot"></span>{text}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="module-card-title">
+              <div>
+                <h3>Transaksi Terbaru</h3>
+                <p>Pembayaran terakhir dari Kasir POS.</p>
+              </div>
+              <button type="button" className="pill" onClick={() => go("Riwayat Penjualan")}>Semua</button>
+            </div>
+            <div className="data-table-wrap">
+              <table className="data-table" style={{ minWidth: 0 }}>
+                <thead><tr><th>No. Transaksi</th><th>Total</th><th>Metode</th></tr></thead>
+                <tbody>
+                  {trx.length === 0 && <tr><td colSpan={3} className="empty-cell">Belum ada transaksi.</td></tr>}
+                  {trx.slice(0, 6).map((t) => (
+                    <tr key={t.id}>
+                      <td><b>{t.id}</b><small style={{ display: "block", color: "var(--muted)" }}>{t.date}</small></td>
+                      <td><b>{rp(t.total)}</b></td>
+                      <td><span className={"chip-status " + (t.method === "Tunai" ? "ok" : t.method === "QRIS" ? "info" : "warn")}><span className="dot"></span>{t.method}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
 
         <DashboardTrendChart
           title="Penjualan 7 Hari Terakhir"
-          description="Jumlah roti yang tercatat terjual setiap hari."
+          description="Jumlah roti yang terjual setiap hari."
           records={sales}
           valueOf={(sale) => sale.qty}
         />
 
-        <section className="card">
-          <div className="module-card-title">
-            <div><h3>Stok Siap Jual</h3><p>Untuk menjual, buka Kasir Tefa Bakery agar pembayaran dan stok tercatat sekaligus.</p></div>
-            <button type="button" className="primary-btn" onClick={() => go("Kasir POS")}><Icon name="wallet" size={16} /> Buka Kasir Tefa Bakery</button>
-          </div>
-          <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
-            <thead><tr><th>Produk</th><th>Siap jual</th><th>Status</th></tr></thead>
-            <tbody>
-              {(products || []).map((p) => {
-                const c = (stokJadi || {})[p.id];
-                const [cls, text] = statusOf(c || { expiredQty: 0, soon: 0, fresh: 0, shelf: 0 });
-                return (<tr key={p.id}><td><b>{p.name.replace("Roti Kering ", "Kue Kering ")}</b></td><td>{c ? c.fresh : 0} pcs</td><td><span className={"chip-status " + cls}><span className="dot"></span>{text}</span></td></tr>);
-              })}
-            </tbody>
-          </table></div>
-        </section>
-
-        <div className="card">
-          <div className="module-card-title">
-            <div><h3>Transaksi Terbaru</h3><p>Pembayaran terakhir dari Kasir Tefa Bakery.</p></div>
-          </div>
-          <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
-            <thead><tr><th>Tanggal</th><th>No. transaksi</th><th>Total</th><th>Metode</th><th>Kasir</th></tr></thead>
-            <tbody>{trx.length === 0 && <tr><td colSpan={5} className="empty-cell">Belum ada transaksi.</td></tr>}
-              {trx.slice(0, 10).map((t) => (<tr key={t.id}><td>{t.date}</td><td><b>{t.id}</b></td><td><b>Rp {t.total.toLocaleString("id-ID")}</b></td><td>{t.method}</td><td>{t.by}</td></tr>))}
-            </tbody>
-          </table></div>
-        </div>
+        <OrdersCard
+          orders={orders}
+          materials={materials}
+          onAddLog={onAddLog}
+          onAddOrder={onAddOrder}
+          onUpdateOrderStatus={onUpdateOrderStatus}
+        />
       </div>
     );
   }
+
+  // ---------- Dashboard Admin Utama: kontrol modal, rencana, persetujuan, & hasil ----------
+  const pendingReq = requests.filter((r) => r.status === "Menunggu").length;
+  const isPlanApproved = approved && approved.status === "approved";
+  const today = localYmd();
+  const todayPos = trx.filter((t) => t.date === today);
+  const todayPosTotal = todayPos.reduce((s, t) => s + t.total, 0);
+
+  const utamaAlerts = {
+    ...(pendingReq > 0 ? { "Pengajuan Bahan": `${pendingReq} menunggu` } : {}),
+    ...(!isPlanApproved ? { "Perencanaan Modal": "Belum disetujui" } : {}),
+  };
 
   return (
     <div className="dashboard-page dashboard-admin">
       <div className="page-head">
         <div>
-          <h1>Dashboard Admin Utama</h1>
-          <div className="sub">Ringkasan keuangan, rencana produksi, dan kondisi bahan baku untuk membantu menentukan langkah berikutnya.</div>
-          <span className="demo-badge">Termasuk data simulasi awal</span>
+          <h1>Beranda Admin Utama</h1>
+          <div className="sub">Pantau modal, setujui rencana produksi & belanja bahan, serta awasi kondisi stok dan penjualan toko.</div>
         </div>
         <div className="head-actions">
           <QuickAdd materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} preset="semua" />
-          <button className="pill">Hari Ini <Icon name="chevD" size={14} /></button>
-          {canResetData && <button className="pill" onClick={reset}><Icon name="refresh" size={14} /> Reset Data</button>}
+          {canResetData && (
+            <button type="button" className="pill" onClick={() => setConfirmReset(true)} title="Kembalikan data contoh ke kondisi awal">
+              <Icon name="refresh" size={14} /> Reset Demo
+            </button>
+          )}
         </div>
       </div>
+
+      {(pendingReq > 0 || pendingDeleteCount > 0 || !isPlanApproved || lowStockCount > 0) && (
+        <div className="action-alerts-grid">
+          {pendingDeleteCount > 0 && (
+            <div className="alert-strip err">
+              <Icon name="trash" size={18} />
+              <div>
+                <b>{pendingDeleteCount} permintaan hapus data dari Admin Produksi menunggu validasi</b>
+                <span>Data tersebut belum benar-benar terhapus sebelum Anda menyetujuinya.</span>
+              </div>
+              <button type="button" className="primary-btn" onClick={() => go("Validasi Hapus")}>Validasi Sekarang</button>
+            </div>
+          )}
+          {pendingReq > 0 && (
+            <div className="alert-strip info">
+              <Icon name="receipt" size={18} />
+              <div>
+                <b>{pendingReq} pengajuan belanja bahan menunggu persetujuan</b>
+                <span>Tim dapur membutuhkan persetujuan Anda sebelum membeli bahan.</span>
+              </div>
+              <button type="button" className="primary-btn" onClick={() => go("Pengajuan Bahan")}>Tinjau</button>
+            </div>
+          )}
+          {!isPlanApproved && (
+            <div className="alert-strip warn">
+              <Icon name="wallet" size={18} />
+              <div>
+                <b>Rencana bulanan masih berstatus Draft</b>
+                <span>Setujui rencana agar tim Admin Produksi dapat melihat perintah kerja bulanan.</span>
+              </div>
+              <button type="button" className="primary-btn" onClick={() => go("Perencanaan Modal")}>Buka Rencana</button>
+            </div>
+          )}
+          {lowStockCount > 0 && (
+            <div className="alert-strip err">
+              <Icon name="box" size={18} />
+              <div>
+                <b>{lowStockCount} bahan baku kritis / di bawah minimum</b>
+                <span>Periksa stok gudang agar proses produksi tidak terhambat.</span>
+              </div>
+              <button type="button" className="pill" onClick={goGudang}>Cek Gudang</button>
+            </div>
+          )}
+        </div>
+      )}
 
       <section className="stat-grid">
         {can(roleId, "finance.view") && (
           <>
-          <div className="card stat green">
-            <div className="stat-top">
-              <div className="stat-ico"><Icon name="coins" size={19} /></div>
-              <div>
-                <div className="stat-title">Estimasi Laba Optimal</div>
-                <div className="stat-sub">Hasil solver MILP, 18 Okt 2026</div>
+            <button type="button" className="card stat stat-clickable green" onClick={() => go("Optimasi")}>
+              <div className="stat-top">
+                <div className="stat-ico"><Icon name="coins" size={19} /></div>
+                <div>
+                  <div className="stat-title">Estimasi Laba Harian</div>
+                  <div className="stat-sub">Hasil simulasi produksi optimal</div>
+                </div>
               </div>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
-            </div>
-            <div className="stat-val">{rp(res.profit)}<span className="badge">{deltaStr}</span></div>
-            <div className="stat-foot"><span>Lihat Rincian</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
-          </div>
-          <div className="card stat">
-            <div className="stat-top">
-              <div className="stat-ico"><Icon name="wallet" size={19} /></div>
-              <div>
-                <div className="stat-title">Modal Bahan Baku</div>
-                <div className="stat-sub">Kas harian untuk belanja bahan</div>
+              <div className="stat-val">{rp(res.profit)}<span className="badge">{deltaStr}</span></div>
+              <div className="stat-foot"><span>Lihat rincian simulasi</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+            </button>
+            <button type="button" className="card stat stat-clickable" onClick={goParams}>
+              <div className="stat-top">
+                <div className="stat-ico"><Icon name="wallet" size={19} /></div>
+                <div>
+                  <div className="stat-title">Modal Bahan Harian</div>
+                  <div className="stat-sub">Batas belanja bahan baku per hari</div>
+                </div>
               </div>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
-            </div>
-            <div className="stat-val">{rp(params.modal)}<span className="badge">{modalPct} persen terpakai</span></div>
-            <div className="stat-foot" onClick={goParams}><span>Atur Alokasi</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
-          </div>
+              <div className="stat-val">{rp(params.modal)}<span className="badge">{modalPct}% terpakai</span></div>
+              <div className="stat-foot"><span>Ubah parameter simulasi</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+            </button>
           </>
         )}
-        <div className="card stat">
+        <button type="button" className="card stat stat-clickable" onClick={goGudang}>
           <div className="stat-top">
             <div className="stat-ico"><Icon name="box" size={19} /></div>
             <div>
-              <div className="stat-title">Rekomendasi Produksi</div>
-              <div className="stat-sub">Total unit optimal, 3 varian. Bottleneck {res.bottleneck || "belum ada"}</div>
+              <div className="stat-title">Target Produksi & Stok</div>
+              <div className="stat-sub">Kendala utama: {res.bottleneck || "belum ada"}</div>
             </div>
-            <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
           </div>
           <div className="stat-val">
             {totalUnit.toLocaleString("id-ID")} <small>unit</small>
             <span className="badge">{lowStockCount > 0 ? `${lowStockCount} bahan kritis` : "Stok aman"}</span>
           </div>
-          <div className="stat-foot" onClick={goGudang}><span>Nilai gudang {rp(stockValue)}</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
-        </div>
+          <div className="stat-foot"><span>Nilai gudang {rp(stockValue)}</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
+        </button>
       </section>
 
-      <AlurKerja roleId={roleId} go={go} />
+      <AlurKerja roleId={roleId} go={go} alerts={utamaAlerts} />
 
-      {plan && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <div className="module-card-title">
-            <div><h3>Rencana bulanan</h3><p>Modal {rp(plan.modal)} • prediksi omzet {rp(plan.monthly.revenue)} • laba maksimal {rp(plan.monthly.profit)} • belanja bahan {rp(plan.belanja || 0)}</p></div>
+      <div className="module-grid two">
+        {plan && (
+          <div className="card">
+            <div className="module-card-title">
+              <div>
+                <h3>Rencana Bulanan</h3>
+                <p>Modal {rp(plan.modal)} • proyeksi omzet {rp(plan.monthly.revenue)} • laba {rp(plan.monthly.profit)}</p>
+              </div>
+              <span className={"chip-status " + (isPlanApproved ? "ok" : "warn")}>
+                <span className="dot"></span>{isPlanApproved ? "Disetujui" : "Draft"}
+              </span>
+            </div>
             <div className="module-actions">
-              <span className={"chip-status " + (approved && approved.status === "approved" ? "ok" : "warn")}><span className="dot"></span>{approved && approved.status === "approved" ? "Disetujui" : "Draft"}</span>
-              <button className="primary-btn" onClick={() => go("Perencanaan Modal")}>Buka perencanaan <Icon name="arrowR" size={14} /></button>
+              <button type="button" className="primary-btn" onClick={() => go("Perencanaan Modal")}>
+                Kelola Rencana Bulanan <Icon name="arrowR" size={14} />
+              </button>
+              <button type="button" className="pill" onClick={() => go("Biaya & Kapasitas")}>
+                Atur Kapasitas
+              </button>
             </div>
           </div>
+        )}
+
+        <div className="card">
+          <div className="module-card-title">
+            <div>
+              <h3>Penjualan Kasir Hari Ini</h3>
+              <p>Data transaksi nyata yang dicatat oleh Kasir di toko.</p>
+            </div>
+            <button type="button" className="pill" onClick={() => go("Riwayat Penjualan")}>Detail</button>
+          </div>
+          <div className="stat-val" style={{ fontSize: 22 }}>
+            {rp(todayPosTotal)} <small>({todayPos.length} transaksi)</small>
+          </div>
         </div>
-      )}
+      </div>
 
       <section className="row reco">
         <div className="card">
           <div className="card-head">
             <div>
-              <h3>Rekomendasi Produksi</h3>
-              <div className="sub">Kombinasi optimal X1, X2, X3 dengan MILP sadar stok gudang</div>
+              <h3>Rekomendasi Produksi Harian</h3>
+              <div className="sub">Jumlah produk paling menguntungkan sesuai modal, kapasitas alat, dan stok gudang</div>
             </div>
             <div className="right">
               <span className={"chip-status " + (res.status === "Optimal" ? "ok" : "err")}>
-                <span className="dot"></span>Solver {res.status}
+                <span className="dot"></span>{res.status === "Optimal" ? "Optimal" : "Perlu Penyesuaian"}
               </span>
-              <button className="dots-btn"><Icon name="dotsV" size={16} /></button>
             </div>
           </div>
           <div className="tile-grid">
@@ -251,7 +432,6 @@ export default function Dashboard({
                 <div className="tile-top">
                   <div className="tile-ico" style={{ background: t.tint }}><Icon name={t.icon} size={16} /></div>
                   <div className="tile-name">{t.name}</div>
-                  <button className="dots-btn"><Icon name="dotsV" size={15} /></button>
                 </div>
                 {t.val ? (
                   <div className="tile-val">{t.val}</div>
@@ -265,41 +445,41 @@ export default function Dashboard({
           </div>
           {res.stockConstrained && res.status === "Optimal" && (
             <div className="infeasible" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>
-              Stok membatasi optimasi. Bottleneck {res.bottleneck} {res.bottleneckPct} persen. Tambah stok di menu Gudang untuk menaikkan laba.
+              Stok gudang membatasi produksi ({res.bottleneck} {res.bottleneckPct}%). Tambah stok bahan agar target bisa naik.
             </div>
           )}
           {res.status !== "Optimal" && (
-            <div className="infeasible">{res.reason || "Batasan belum dapat dipenuhi. Turunkan pesanan khusus minimum atau tambah modal dan kapasitas."}</div>
+            <div className="infeasible">{res.reason || "Target pesanan minimum belum terpenuhi. Kurangi pesanan khusus atau tambah modal & kapasitas."}</div>
           )}
         </div>
         <ChartCard data={chartData} mode={mode} setMode={setMode} />
       </section>
 
-      <div className="card" style={{ marginTop: 16 }}>
+      <div className="card">
         <div className="card-head">
           <div>
-            <h3>Prediksi Stok Gudang berbasis data aktual</h3>
-            <div className="sub">Daya tahan dihitung dari sisa dibagi kebutuhan harian rencana optimal. Saran beli untuk 7 hari ke depan.</div>
+            <h3>Ketahanan Stok Bahan Baku</h3>
+            <div className="sub">Perkiraan berapa hari stok bertahan berdasarkan rencana produksi harian, beserta saran belanja untuk 7 hari.</div>
           </div>
           <div className="right">
             <span className={"chip-status " + (lowStockCount > 0 ? "warn" : "ok")}>
               <span className="dot"></span>{lowStockCount > 0 ? `${lowStockCount} perlu restock` : "Semua aman"}
             </span>
-            <button className="pill" onClick={goGudang}>Buka Gudang <Icon name="arrowR" size={13} /></button>
+            <button type="button" className="pill" onClick={goGudang}>Buka Gudang <Icon name="arrowR" size={13} /></button>
           </div>
         </div>
         <div className="data-table-wrap">
           <table className="data-table">
-            <thead><tr><th>Bahan</th><th>Sisa</th><th>Butuh per hari</th><th>Daya tahan</th><th>Status</th><th>Saran beli 7 hari</th></tr></thead>
+            <thead><tr><th>Bahan</th><th>Sisa Stok</th><th>Pakai / Hari</th><th>Tahan</th><th>Status</th><th>Saran Beli (7 Hari)</th></tr></thead>
             <tbody>
               {materials.map((m) => {
                 const c = coverage[m.id] || { need: 0, left: m.stock, daysLabel: "Belum terpakai", suggest7: 0, status: "Aman" };
                 return (
                   <tr key={m.id}>
-                    <td><b>{m.name}</b><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{m.id} Rp {Number(m.price || 0).toLocaleString("id-ID")} per {m.unit}</small></td>
+                    <td><b>{m.name}</b><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{rp(m.price || 0)} / {m.unit}</small></td>
                     <td><b>{fmtQty(c.left)} {m.unit}</b></td>
                     <td>{fmtQty(c.need)} {m.unit}</td>
-                    <td><b>{c.daysLabel}</b> hari</td>
+                    <td><b>{c.daysLabel}</b> {c.daysLabel !== "Belum terpakai" ? "hari" : ""}</td>
                     <td><span className={"st " + stockStatusClass(c.status)}><span className="dot"></span>{c.status}</span></td>
                     <td>
                       {c.suggest7 > 0.05 ? (
@@ -314,17 +494,14 @@ export default function Dashboard({
             </tbody>
           </table>
         </div>
-        <div className="formula">
-          <b>Logika prediksi.</b> Solver MILP memakai kendala stok gudang sesuai dokumen PDF. Setiap pencatatan Gudang masuk atau keluar langsung mengubah batas atas produksi dan prediksi di dashboard ini.
-        </div>
       </div>
 
       <section className="row param" id="parameter">
         <div className="card">
           <div className="card-head">
             <div>
-              <h3>Parameter dan Simulasi</h3>
-              <div className="sub">{canManageSettings ? "Ubah batasan harian. Solver menghitung ulang secara real time." : "Parameter dikelola Admin Utama dan ditampilkan sebagai informasi."}</div>
+              <h3>Simulasi Parameter Harian</h3>
+              <div className="sub">{canManageSettings ? "Geser slider untuk mencoba perubahan modal, kapasitas alat, atau pesanan khusus secara langsung." : "Parameter dikelola oleh Admin Utama."}</div>
             </div>
             <div className="right"><span className="chip-status ok"><span className="dot"></span>Live</span></div>
           </div>
@@ -340,17 +517,16 @@ export default function Dashboard({
             ))}
           </div>
           <div className="formula">
-            <b>Fungsi objektif dokumen PDF.</b> Maksimalkan laba dari Roti Manis, Roti Tawar, dan Bagelan
-            dengan batas modal, batas oven, batas SDM, batas stok gudang, serta batas pesanan minimum dan maksimum.
+            <b>Cara kerja simulasi:</b> Sistem mencari kombinasi Roti Manis, Roti Tawar, dan Bagelan dengan laba tertinggi tanpa melebihi modal, jam oven, mixer, SDM, dan stok bahan di gudang.
           </div>
         </div>
         <div className="card">
           <div className="card-head">
             <div>
-              <h3>Efisiensi Sumber Daya</h3>
-              <div className="sub">Beban kapasitas dan sisa live dari Gudang</div>
+              <h3>Pemakaian Kapasitas & Sisa Bahan</h3>
+              <div className="sub">Beban kerja dan perkiraan sisa stok setelah target harian dijalankan</div>
             </div>
-            <div className="right"><button className="pill" onClick={goGudang}>Kelola Stok</button></div>
+            <div className="right"><button type="button" className="pill" onClick={goGudang}>Kelola Stok</button></div>
           </div>
           <div className="bars">
             {barRow("Modal Bahan Baku", res.used.modal, params.modal, true)}
@@ -360,8 +536,8 @@ export default function Dashboard({
           </div>
           <div className="divider"></div>
           <div className="btop">
-            <span style={{ fontWeight: 700 }}>Sisa live Gudang setelah rencana</span>
-            <em>Bottleneck {res.bottleneck} {res.bottleneckPct} persen</em>
+            <span style={{ fontWeight: 700 }}>Perkiraan sisa stok setelah produksi</span>
+            <em>Kendala utama: {res.bottleneck} ({res.bottleneckPct}%)</em>
           </div>
           <div className="chips2">
             {materials.map((m) => {
@@ -373,7 +549,7 @@ export default function Dashboard({
                 <div className="chip" key={m.id}>
                   <div className="cname">
                     <span>{m.name}</span>
-                    <em>{fmtQty(left)} {m.unit}, {c ? c.daysLabel : "belum ada"} hari</em>
+                    <em>{fmtQty(left)} {m.unit}</em>
                   </div>
                   <div className="ctrack">
                     <div
@@ -391,7 +567,32 @@ export default function Dashboard({
         </div>
       </section>
 
-      <OrdersCard orders={orders} materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} onUpdateOrderStatus={onUpdateOrderStatus} />
+      <OrdersCard
+        orders={orders}
+        materials={materials}
+        onAddLog={onAddLog}
+        onAddOrder={onAddOrder}
+        onUpdateOrderStatus={onUpdateOrderStatus}
+        canDelete={canDeleteData}
+        canValidateDelete={canValidateDelete}
+        pendingDeleteKeys={pendingDeleteKeys}
+        onRequestDelete={onRequestDelete}
+      />
+
+      {confirmReset && (
+        <ConfirmModal
+          title="Reset Semua Data ke Awal?"
+          message="Seluruh transaksi kasir, realisasi produksi, stok, dan pesanan yang baru ditambahkan akan dikembalikan ke data simulasi awal."
+          tone="danger"
+          icon="refresh"
+          confirmLabel="Ya, Reset Data"
+          onConfirm={() => {
+            setConfirmReset(false);
+            reset();
+          }}
+          onCancel={() => setConfirmReset(false)}
+        />
+      )}
     </div>
   );
 }

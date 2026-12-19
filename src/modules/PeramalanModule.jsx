@@ -151,6 +151,62 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
       )}
 
       <div className="card">
+        <div className="module-card-title" style={{ marginBottom: 12 }}>
+          <div><h3>Perkiraan Permintaan 7 Hari</h3><p>Estimasi kebutuhan harian ({fc.dailyTotal.toLocaleString("id-ID")} unit/hari rata-rata) berdasarkan input prediksi Anda.</p></div>
+          <span className="chip-status ok"><span className="dot"></span>{cfg.trendPct > 0 ? `Naik ${cfg.trendPct}%` : cfg.trendPct < 0 ? `Turun ${Math.abs(cfg.trendPct)}%` : "Normal"} Tren</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+          {fc.weeklyRows.map((d) => {
+            const pct = fc.maxUnits > 0 ? Math.min(100, Math.round((d.units / fc.maxUnits) * 100)) : 0;
+            const r = 20;
+            const circ = 2 * Math.PI * r;
+            const dash = (pct / 100) * circ;
+            return (
+              <div
+                key={d.day}
+                title={`${d.day}: ${d.units.toLocaleString("id-ID")} unit • ${d.note}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "10px 12px",
+                  border: "1px solid var(--line)",
+                  borderRadius: 12,
+                  background: "#FAFCFB",
+                }}
+              >
+                <svg width="48" height="48" viewBox="0 0 48 48" style={{ flexShrink: 0 }} role="img" aria-label={`${d.day} ${d.units} unit`}>
+                  <circle cx="24" cy="24" r={r} fill="none" stroke="#E2E8F0" strokeWidth="5" />
+                  {pct > 0 && (
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={r}
+                      fill="none"
+                      stroke="#157347"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray={`${dash} ${circ}`}
+                      transform="rotate(-90 24 24)"
+                    />
+                  )}
+                  <text x="24" y="28" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#0F172A">
+                    {pct}%
+                  </text>
+                </svg>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>{d.day}</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                    {d.units.toLocaleString("id-ID")} unit
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card">
         <div className="module-card-title">
           <div>
             <h3>Parameter Prediksi Permintaan</h3>
@@ -169,52 +225,34 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
         </div>
       </div>
 
-      <div className="module-grid two">
-        <div className="card">
-          <div className="module-card-title">
-            <div><h3>Perkiraan Permintaan 7 Hari</h3><p>Estimasi kebutuhan harian ({fc.dailyTotal.toLocaleString("id-ID")} unit/hari rata-rata) berdasarkan input prediksi Anda.</p></div>
-            <span className="chip-status ok"><span className="dot"></span>{cfg.trendPct > 0 ? `Naik ${cfg.trendPct}%` : cfg.trendPct < 0 ? `Turun ${Math.abs(cfg.trendPct)}%` : "Normal"} Tren</span>
-          </div>
-          <div className="module-list">
-            {fc.weeklyRows.map((d) => (
-              <div className="module-list-row" key={d.day}>
-                <div className="row-main"><strong>{d.day}</strong><span>{d.note}</span></div>
-                <div style={{ width: "42%" }}><div className="track"><div className="fill" style={{ width: Math.min(100, Math.round((d.units / fc.maxUnits) * 100)) + "%" }} /></div></div>
-                <div className="row-end">{d.units.toLocaleString("id-ID")}<small>unit</small></div>
-              </div>
-            ))}
-          </div>
+      <div className="card">
+        <div className="module-card-title">
+          <div><h3>Kesiapan Stok Bahan ({fc.horizon} Hari)</h3><p>Kebutuhan bahan untuk {fc.totalHorizonUnits.toLocaleString("id-ID")} unit ditambah cadangan {cfg.safetyPct}%.</p></div>
         </div>
-
-        <div className="card">
-          <div className="module-card-title">
-            <div><h3>Kesiapan Stok Bahan ({fc.horizon} Hari)</h3><p>Kebutuhan bahan untuk {fc.totalHorizonUnits.toLocaleString("id-ID")} unit ditambah cadangan {cfg.safetyPct}%.</p></div>
+        {crit.length === 0 ? (
+          <div className="help-card">
+            <div className="row-icon">OK</div>
+            <div><b>Stok Mendukung Prediksi</b><p>Semua bahan mencukupi untuk kebutuhan {fc.horizon} hari ({fc.totalHorizonUnits.toLocaleString("id-ID")} unit).</p></div>
           </div>
-          {crit.length === 0 ? (
-            <div className="help-card">
-              <div className="row-icon">OK</div>
-              <div><b>Stok Mendukung Prediksi</b><p>Semua bahan mencukupi untuk kebutuhan {fc.horizon} hari ({fc.totalHorizonUnits.toLocaleString("id-ID")} unit).</p></div>
-            </div>
-          ) : (
-            <div className="help-card">
-              <div className="row-icon">INFO</div>
-              <div><b>{crit.length} Bahan Perlu Disiapkan</b><p>{crit.map((x) => x.m.name).join(", ")} kurang untuk memenuhi prediksi {fc.horizon} hari.</p></div>
-            </div>
-          )}
-          <div style={{ height: 10 }} />
-          <div className="module-list">
-            {fc.materialRows.map(({ m, needDay, horizonNeed, suggestBuy, daysLabel }) => (
-              <div className="module-list-row" key={m.id}>
-                <div className="row-main">
-                  <strong>{m.name}</strong>
-                  <span>Pakai {fmtQty(needDay)} {m.unit}/hari • butuh {fc.horizon} hr: {fmtQty(horizonNeed)} {m.unit} • sisa {fmtQty(m.stock)} {m.unit}</span>
-                </div>
-                <div className="row-end">
-                  {daysLabel} {daysLabel !== "Belum terpakai" ? "hari" : ""}<small style={suggestBuy > 0.05 ? { color: "var(--red)", fontWeight: 700 } : undefined}>{suggestBuy > 0.05 ? "beli " + fmtQty(Math.ceil(suggestBuy * 10) / 10) + " " + m.unit : "cukup"}</small>
-                </div>
+        ) : (
+          <div className="help-card">
+            <div className="row-icon">INFO</div>
+            <div><b>{crit.length} Bahan Perlu Disiapkan</b><p>{crit.map((x) => x.m.name).join(", ")} kurang untuk memenuhi prediksi {fc.horizon} hari.</p></div>
+          </div>
+        )}
+        <div style={{ height: 10 }} />
+        <div className="module-list">
+          {fc.materialRows.map(({ m, needDay, horizonNeed, suggestBuy, daysLabel }) => (
+            <div className="module-list-row" key={m.id}>
+              <div className="row-main">
+                <strong>{m.name}</strong>
+                <span>Pakai {fmtQty(needDay)} {m.unit}/hari • butuh {fc.horizon} hr: {fmtQty(horizonNeed)} {m.unit} • sisa {fmtQty(m.stock)} {m.unit}</span>
               </div>
-            ))}
-          </div>
+              <div className="row-end">
+                {daysLabel} {daysLabel !== "Belum terpakai" ? "hari" : ""}<small style={suggestBuy > 0.05 ? { color: "var(--red)", fontWeight: 700 } : undefined}>{suggestBuy > 0.05 ? "beli " + fmtQty(Math.ceil(suggestBuy * 10) / 10) + " " + m.unit : "cukup"}</small>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

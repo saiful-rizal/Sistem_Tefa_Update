@@ -26,6 +26,7 @@ import KasirPOSModule from "./KasirPOSModule.jsx";
 import RiwayatPenjualanModule from "./RiwayatPenjualanModule.jsx";
 import BiayaKapasitasModule from "./BiayaKapasitasModule.jsx";
 import ValidasiHapusModule from "./ValidasiHapusModule.jsx";
+import NotifikasiModule from "./NotifikasiModule.jsx";
 import { can } from "../lib/roles.js";
 
 const TITLES = {
@@ -36,10 +37,10 @@ const TITLES = {
   "Perencanaan Modal": ["Rencana Modal Bulanan", "Tentukan modal bulanan untuk menghitung kebutuhan bahan, target produksi, dan proyeksi laba."],
   "Rencana Produksi": ["Perintah Kerja & Realisasi", "Lihat target produksi harian yang disetujui dan catat hasil jadi dari dapur."],
   "Pengajuan Bahan": ["Pengajuan Belanja Bahan", "Tim dapur mengajukan bahan kurang, Admin Utama menyetujui, lalu penerimaan menambah stok otomatis."],
-  "Bahan Baku": ["Stok Bahan Baku", "Pantau sisa stok gudang, perkiraan daya tahan bahan, dan lakukan koreksi stok jika perlu."],
+  "Bahan Baku": ["Stok Bahan Baku", "Pantau sisa stok gudang, perkiraan daya tahan bahan, dan tambah stok bahan jika perlu."],
   "Pengelolaan Bahan Baku": ["Daftar & Harga Bahan Baku", "Tambah, ubah, atau hapus bahan baku beserta satuan, harga, stok minimum, dan masa simpannya."],
   "Barang Masuk": ["Catat Barang Masuk", "Catat pembelian atau penerimaan bahan baku; stok gudang bertambah otomatis."],
-  "Riwayat Mutasi": ["Riwayat Keluar Masuk Bahan", "Catatan seluruh barang masuk, bahan dipakai dapur, dan koreksi stok."],
+  "Riwayat Mutasi": ["Riwayat Keluar Masuk Bahan", "Catatan seluruh barang masuk, bahan dipakai dapur, dan penambahan stok."],
   "Laporan Produksi": ["Laporan Hasil Produksi", "Perbandingan antara hasil produksi nyata di dapur dan target rencana bulanan."],
   Laporan: ["Laporan Keuangan", "Ringkasan proyeksi laba, nilai persediaan gudang, dan pemasukan nyata dari Kasir POS."],
   "Master Data": ["Produk & Resep", "Atur harga jual, HPP, waktu alat/SDM, dan takaran resep (BOM) tiap produk."],
@@ -53,6 +54,7 @@ const TITLES = {
   Peramalan: ["Prediksi Permintaan & Bahan", "Perkiraan kebutuhan bahan dan tanda peringatan stok yang perlu disiapkan."],
   Penjadwalan: ["Jadwal Produksi Mingguan", "Urutan jadwal kerja dapur berdasarkan kapasitas oven, SDM, dan deadline pesanan."],
   Pengaturan: ["Pengaturan Sistem", "Atur parameter default harian dan preferensi notifikasi."],
+  Notifikasi: ["Semua Notifikasi", "Ringkasan peringatan stok, pengajuan bahan, pesanan aktif, dan status simulasi sesuai peran Anda."],
   Bantuan: ["Panduan Penggunaan", "Penjelasan singkat alur kerja dan istilah yang digunakan di dalam sistem."],
   Keluar: ["Keluar dari Akun", "Pastikan seluruh catatan hari ini sudah tersimpan sebelum mengganti akun."],
 };
@@ -92,7 +94,7 @@ export default function ModulePage(props) {
     if (page === "Optimasi") return { label: "Input Simulasi" };
     if (page === "Frekuensi Produksi") return { label: "Input Simulasi Frekuensi" };
     if (page === "Peramalan") return { label: "Input Prediksi" };
-    if (page === "Bahan Baku") return can(roleId, "stock.adjust") ? { label: "Koreksi Stok" } : null;
+    if (page === "Bahan Baku") return can(roleId, "stock.adjust") ? { label: "Tambah Stok" } : null;
     if (page === "Pengelolaan Bahan Baku") return { label: "Tambah Bahan" };
     if (page === "Barang Masuk") return { label: "Barang Masuk" };
     if (page === "Distribusi Bahan") return { label: "Catat Distribusi" };
@@ -141,7 +143,7 @@ export default function ModulePage(props) {
                 disabled={topInput.disabled}
                 onClick={() => setInputTrigger((prev) => ({ page, seq: prev.page === page ? prev.seq + 1 : 1 }))}
               >
-                <Icon name="arrowR" size={14} /> {topInput.label}
+                <Icon name="plus" size={14} /> {topInput.label}
               </button>
             )}
             <button type="button" className="pill" onClick={() => go("Dashboard")}><Icon name="grid" size={14} /> Beranda</button>
@@ -177,6 +179,7 @@ export default function ModulePage(props) {
           onAddLog={onAddLog}
           onAddOrder={onAddOrder}
           onSetStock={onSetStock}
+          onAddMaterial={onAddMaterial}
           canFinance={canFinance}
           canAdjust={can(roleId, "stock.adjust")}
           canIn={can(roleId, "stock.in")}
@@ -192,9 +195,23 @@ export default function ModulePage(props) {
         <PesananModule go={go} roleId={roleId} orders={orders} materials={materials} onAddOrder={onAddOrder} onAddLog={onAddLog} onUpdateOrderStatus={onUpdateOrderStatus} canOptimasi={can(roleId, "optimasi.view")} canDeleteData={canDeleteData} canValidateDelete={canValidateDelete} pendingDeleteKeys={pendingDeleteKeys} onRequestDelete={onRequestDelete} inputSignal={inputSignal} />
       )}
       {page === "Peramalan" && <PeramalanModule res={res} products={products} materials={materials} coverage={coverage} canFinance={canFinance} canOptimasi={can(roleId, "optimasi.view")} go={go} notify={notify} inputSignal={inputSignal} cfgProp={peramalanCfg} onChangeCfg={onChangePeramalanCfg} />}
-      {page === "Penjadwalan" && <PenjadwalanModule />}
+      {page === "Penjadwalan" && <PenjadwalanModule products={products} sales={sales} trx={trx} />}
       {page === "Laporan" && <LaporanModule res={res} materials={materials} coverage={coverage} stockValue={stockValue} trx={trx} posSummary={posSummary} notify={notify} />}
       {page === "Pengaturan" && <PengaturanModule params={params} setParam={setParam} notifPrefs={notifPrefs} setNotifPrefs={setNotifPrefs} notify={notify} inputSignal={inputSignal} />}
+      {page === "Notifikasi" && (
+        <NotifikasiModule
+          roleId={roleId}
+          res={res}
+          materials={materials}
+          coverage={coverage}
+          requests={requests}
+          orders={orders}
+          stokJadi={stokJadi}
+          pendingDeleteCount={Object.keys(pendingDeleteKeys || {}).length}
+          canSettings={can(roleId, "settings.manage")}
+          go={go}
+        />
+      )}
       {page === "Bantuan" && <BantuanModule roleId={roleId} go={go} />}
     </div>
   );

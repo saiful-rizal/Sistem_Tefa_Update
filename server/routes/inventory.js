@@ -21,7 +21,7 @@ router.post("/purchase-requests", async (req, res) => {
   if (!r.id) return res.status(400).json({ error: "Data pengajuan tidak lengkap." });
 
   await getPool().query(
-    `INSERT INTO purchase_requests (id, req_date, requested_by, material_id, qty, reason, status, decided_by)
+    `INSERT INTO pengajuan_bahan (id, req_date, requested_by, material_id, qty, reason, status, decided_by)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [r.id, r.date, r.by || "-", r.materialId, Number(r.qty) || 0, r.reason || "-", r.status || "Menunggu", r.decidedBy || null]
   );
@@ -32,7 +32,7 @@ router.patch("/purchase-requests/:id/decide", async (req, res) => {
   const { id } = req.params;
   const { status, decidedBy } = req.body || {};
   await getPool().query(
-    "UPDATE purchase_requests SET status = ?, decided_by = ? WHERE id = ?",
+    "UPDATE pengajuan_bahan SET status = ?, decided_by = ? WHERE id = ?",
     [status, decidedBy || null, id]
   );
   res.json({ ok: true });
@@ -42,7 +42,7 @@ router.post("/purchase-requests/:id/receive", async (req, res) => {
   const { id } = req.params;
   const { materialId, newStock, log } = req.body || {};
   await withTransaction(async (conn) => {
-    await conn.query("UPDATE purchase_requests SET status = 'Diterima' WHERE id = ?", [id]);
+    await conn.query("UPDATE pengajuan_bahan SET status = 'Diterima' WHERE id = ?", [id]);
     await updateMaterialStocks(conn, [{ id: materialId, stock: newStock }]);
     if (log) await insertStockLogs(conn, [log], { reverse: false });
   });

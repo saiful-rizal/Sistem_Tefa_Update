@@ -9,7 +9,7 @@ router.post("/orders", async (req, res) => {
   if (!o.id || !o.act) return res.status(400).json({ error: "Data pesanan tidak lengkap." });
 
   await getPool().query(
-    `INSERT INTO orders
+    `INSERT INTO pesanan_pelanggan
      (id, act, product_id, emoji, tint, sub, deadline, qty, status, st, note, payment_method, recording_method)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -34,7 +34,7 @@ router.post("/orders", async (req, res) => {
 router.patch("/orders/:id", async (req, res) => {
   const { id } = req.params;
   const { status, st } = req.body || {};
-  await getPool().query("UPDATE orders SET status = ?, st = ? WHERE id = ?", [status, st, id]);
+  await getPool().query("UPDATE pesanan_pelanggan SET status = ?, st = ? WHERE id = ?", [status, st, id]);
   res.json({ ok: true });
 });
 
@@ -55,7 +55,7 @@ router.post("/waste/discard-expired", async (req, res) => {
     await updateBatchRemaining(conn, batchIds.map((id) => ({ id, remaining: 0 })));
     for (const w of wasteEntries) {
       await conn.query(
-        "INSERT INTO waste_logs (id, waste_date, product_id, qty, recorded_by) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO roti_terbuang (id, waste_date, product_id, qty, recorded_by) VALUES (?, ?, ?, ?, ?)",
         [w.id, w.date, w.productId, Number(w.qty) || 0, w.by || "-"]
       );
     }
@@ -70,7 +70,7 @@ router.post("/transactions", async (req, res) => {
   await withTransaction(async (conn) => {
     await updateBatchRemaining(conn, batchUpdates);
     await conn.query(
-      `INSERT INTO transactions
+      `INSERT INTO transaksi_kasir
        (id, trx_date, ts, items_json, total, method, paid, change_amount, ref, cashier_by, no_stock)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [

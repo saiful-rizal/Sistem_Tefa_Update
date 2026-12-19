@@ -229,7 +229,33 @@ tbody tr:last-child td{border-bottom:none}
 .row-icon{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--green-dark);background:var(--green-soft);flex-shrink:0}
 .row-main{min-width:0;flex:1}
 .row-main strong{display:block;font-size:12.5px}
-.row-main span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.row-main>span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+
+/* ---------- Table search & filter toolbar ---------- */
+.table-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;padding:10px 12px;background:#F8FAFC;border:1px solid var(--line);border-radius:12px}
+.table-search{display:flex;align-items:center;gap:8px;flex:1;min-width:200px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--muted)}
+.table-search:focus-within{border-color:var(--green);box-shadow:0 0 0 2px rgba(21,115,71,.1)}
+.table-search input{border:0;outline:0;background:transparent;width:100%;font-size:12.5px;color:var(--ink)}
+.table-search-clear{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:2px}
+.table-search-clear:hover{color:var(--ink)}
+.table-filter-group{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px 8px}
+.table-filter-label{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.table-filter-group select{border:0;outline:0;background:transparent;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
+.table-toolbar-meta{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.table-toolbar-meta b{color:var(--ink)}
+
+/* ---------- Table pagination ---------- */
+.table-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.tp-info{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tp-info b{color:var(--ink)}
+.tp-size{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.tp-size select{border:1px solid var(--line);border-radius:8px;padding:3px 6px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}
+.tp-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.tp-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.tp-btn:hover:not(:disabled){background:#F4F6FA;border-color:#CBD5E1}
+.tp-btn:disabled{opacity:.45;cursor:not-allowed}
+.tp-btn.tp-num{min-width:30px;padding:5px 8px;text-align:center}
+.tp-btn.active{background:var(--green-dark);color:#fff;border-color:var(--green-dark)}
 .row-end{text-align:right;font-size:12px;font-weight:700;white-space:nowrap}
 .row-end small{display:block;color:var(--muted);font-size:10.5px;font-weight:500;margin-top:3px}
 .data-table-wrap{overflow-x:auto}
@@ -284,6 +310,8 @@ tbody tr:last-child td{border-bottom:none}
 .gudang-form{display:flex;flex-direction:column;gap:12px}
 .gudang-form label{display:block;font-size:11.5px;font-weight:700;color:#344054;margin-bottom:6px}
 .gudang-form select,.gudang-form input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;background:#fff;color:var(--ink);outline:none;font-family:inherit}
+.gudang-form select,.order-status-select,.table-input select,select.table-input,.tp-size select{appearance:none;-webkit-appearance:none;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px 14px;padding-right:36px!important;cursor:pointer}
+.tp-size select{background-position:right 8px center;padding-right:26px!important}
 .gudang-form select:focus,.gudang-form input:focus{border-color:var(--green)}
 .g-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .quickadd-wrap{position:relative;display:inline-block}

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 import { dayNameID } from "../lib/optimasi-lp.js";
 
@@ -25,6 +27,13 @@ export default function RencanaProduksiModule({
   const [form, setForm] = useState({ reject: "", note: "", deduct: true });
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [updatedBanner, setUpdatedBanner] = useState(null);
+  const [matSearch, setMatSearch] = useState("");
+  const [matFilter, setMatFilter] = useState("all");
+  const [realSearch, setRealSearch] = useState("");
+  const [realPage, setRealPage] = useState(1);
+  const [realPageSize, setRealPageSize] = useState(5);
+  const [matPage, setMatPage] = useState(1);
+  const [matPageSize, setMatPageSize] = useState(5);
   const lastSignal = useRef(0);
   const upd = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
@@ -36,52 +45,78 @@ export default function RencanaProduksiModule({
     }
   }, [inputSignal, snap]);
 
-  const renderRealisasiTable = (rows) => (
-    <div className="data-table-wrap" style={{ marginTop: 14 }}>
-      <table className="data-table" style={{ minWidth: 0 }}>
-        <thead>
-          <tr>
-            <th>Tanggal</th>
-            <th>Oleh</th>
-            {products.map((product) => <th key={product.id}>{product.name}</th>)}
-            <th>Reject</th>
-            <th>Catatan</th>
-            {canDeleteData && <th>Aksi</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && <tr><td colSpan={products.length + (canDeleteData ? 5 : 4)} className="empty-cell">Belum ada realisasi.</td></tr>}
-          {rows.slice(0, 15).map((r) => {
-            const isPendingDel = !!pendingDeleteKeys["realisasi:" + r.id];
-            return (
-              <tr key={r.id} className={isPendingDel ? "row-pending-del" : undefined}>
-                <td>
-                  {r.date} <small>{r.day}</small>
-                  {isPendingDel && <span className="chip-status warn" style={{ marginTop: 4, display: "inline-flex" }}><span className="dot"></span>Menunggu validasi hapus</span>}
-                </td>
-                <td>{r.by}</td>
-                {products.map((product, index) => <td key={product.id}>{r[`x${index + 1}`] || 0}</td>)}
-                <td>{r.reject}</td>
-                <td>{r.note}</td>
-                {canDeleteData && (
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    <button
-                      type="button"
-                      className="icon-act danger"
-                      disabled={isPendingDel}
-                      onClick={() => setDeleteTarget(r)}
-                    >
-                      <Icon name="trash" size={13} /> {isPendingDel ? "Menunggu" : "Hapus"}
-                    </button>
-                  </td>
-                )}
+  const renderRealisasiTable = (rows) => {
+    const q = realSearch.trim().toLowerCase();
+    const filteredRows = q
+      ? rows.filter((r) => `${r.date} ${r.day} ${r.by} ${r.note}`.toLowerCase().includes(q))
+      : rows;
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / realPageSize));
+    const safePage = Math.min(realPage, totalPages);
+    const pagedRows = filteredRows.slice((safePage - 1) * realPageSize, safePage * realPageSize);
+    return (
+      <>
+        <TableToolbar
+          search={realSearch}
+          onSearch={(v) => { setRealSearch(v); setRealPage(1); }}
+          placeholder="Cari tanggal, petugas, atau catatan..."
+          total={rows.length}
+          shown={filteredRows.length}
+        />
+        <div className="data-table-wrap">
+          <table className="data-table" style={{ minWidth: 0 }}>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Oleh</th>
+                {products.map((product) => <th key={product.id}>{product.name}</th>)}
+                <th>Reject</th>
+                <th>Catatan</th>
+                {canDeleteData && <th>Aksi</th>}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+            </thead>
+            <tbody>
+              {pagedRows.length === 0 && <tr><td colSpan={products.length + (canDeleteData ? 5 : 4)} className="empty-cell">{rows.length === 0 ? "Belum ada realisasi." : "Tidak ada data yang cocok dengan pencarian."}</td></tr>}
+              {pagedRows.map((r) => {
+                const isPendingDel = !!pendingDeleteKeys["realisasi:" + r.id];
+                return (
+                  <tr key={r.id} className={isPendingDel ? "row-pending-del" : undefined}>
+                    <td>
+                      {r.date} <small>{r.day}</small>
+                      {isPendingDel && <span className="chip-status warn" style={{ marginTop: 4, display: "inline-flex" }}><span className="dot"></span>Menunggu validasi hapus</span>}
+                    </td>
+                    <td>{r.by}</td>
+                    {products.map((product, index) => <td key={product.id}>{r[`x${index + 1}`] || 0}</td>)}
+                    <td>{r.reject}</td>
+                    <td>{r.note}</td>
+                    {canDeleteData && (
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <button
+                          type="button"
+                          className="icon-act danger"
+                          disabled={isPendingDel}
+                          onClick={() => setDeleteTarget(r)}
+                        >
+                          <Icon name="trash" size={13} /> {isPendingDel ? "Menunggu" : "Hapus"}
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <TablePagination
+          page={safePage}
+          totalPages={totalPages}
+          total={filteredRows.length}
+          pageSize={realPageSize}
+          onPageChange={setRealPage}
+          onPageSizeChange={(s) => { setRealPageSize(s); setRealPage(1); }}
+        />
+      </>
+    );
+  };
 
   const deleteModal = deleteTarget && (
     <ConfirmModal
@@ -190,6 +225,75 @@ export default function RencanaProduksiModule({
       </div>
 
       <div className="card">
+        <div className="module-card-title" style={{ marginBottom: 12 }}>
+          <div>
+            <h3>Capaian vs Target Bulanan</h3>
+            <p>Dihitung sejak rencana disetujui ({new Date(approved.approvedAt).toLocaleDateString("id-ID")}).</p>
+          </div>
+          <div style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 11.5, fontWeight: 600, color: "var(--muted)" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#157347", display: "inline-block" }} />
+              Realisasi
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#E2E8F0", display: "inline-block" }} />
+              Sisa Target
+            </span>
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+          {products.map((p) => {
+            const tgt = monthlyTarget[p.id] || 0;
+            const act = done[p.id] || 0;
+            const pct = tgt > 0 ? Math.min(100, Math.round((act / tgt) * 100)) : 0;
+            const r = 20;
+            const circ = 2 * Math.PI * r;
+            const dash = (pct / 100) * circ;
+            return (
+              <div
+                key={p.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "10px 12px",
+                  border: "1px solid var(--line)",
+                  borderRadius: 12,
+                  background: "#FAFCFB",
+                }}
+              >
+                <svg width="48" height="48" viewBox="0 0 48 48" style={{ flexShrink: 0 }} role="img" aria-label={`${p.name} ${pct}%`}>
+                  <circle cx="24" cy="24" r={r} fill="none" stroke="#E2E8F0" strokeWidth="5" />
+                  {pct > 0 && (
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={r}
+                      fill="none"
+                      stroke="#157347"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray={`${dash} ${circ}`}
+                      transform="rotate(-90 24 24)"
+                    />
+                  )}
+                  <text x="24" y="28" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#0F172A">
+                    {pct}%
+                  </text>
+                </svg>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>{p.name}</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                    {act.toLocaleString("id-ID")} / {tgt.toLocaleString("id-ID")} unit
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card">
         <div className="module-card-title">
           <div><h3>Perintah Kerja Hari Ini &amp; Kebutuhan Bahan</h3><p>Target per siklus dari rencana bulanan. Gunakan tombol <b>Catat Hasil Produksi</b> di pojok kanan atas untuk menginput realisasi.</p></div>
         </div>
@@ -198,22 +302,73 @@ export default function RencanaProduksiModule({
             <div className="module-list-row" key={it.pid}><div className="row-icon"><Icon name="bread" size={16} /></div><div className="row-main"><strong>Produksi {it.qty} {it.name}</strong><span>{stokJadi && stokJadi[it.pid] && stokJadi[it.pid].rec && stokJadi[it.pid].avg.real ? `Saran sesuai penjualan & sisa stok: ${stokJadi[it.pid].rec.rekom} pcs (rencana ${it.qty})` : "Target siklus hari ini"}</span></div></div>
           ))}</div>
         )}
-        <h3 style={{ fontSize: 15, margin: "18px 0 10px" }}>Kebutuhan Bahan Siklus Ini</h3>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
-          <thead><tr><th>Bahan</th><th>Dibutuhkan</th><th>Stok Gudang</th></tr></thead>
-          <tbody>{materials.map((m) => {
-            const need = products.reduce((s, p) => s + (p.bom[m.id] || 0) * (todayItems.find((t) => t.pid === p.id)?.qty || 0), 0);
-            return (<tr key={m.id}><td>{m.name}</td><td>{fmtQty(need)} {m.unit}</td><td style={need > m.stock ? { color: "var(--red)", fontWeight: 700 } : null}>{fmtQty(m.stock)} {m.unit}</td></tr>);
-          })}</tbody>
-        </table></div>
+        <h3 style={{ fontSize: 15, margin: "18px 0 6px" }}>Kebutuhan Bahan Siklus Ini</h3>
+        {(() => {
+          const allNeedRows = materials.map((m) => ({
+            m,
+            need: products.reduce((s, p) => s + (p.bom[m.id] || 0) * (todayItems.find((t) => t.pid === p.id)?.qty || 0), 0),
+          }));
+          const q = matSearch.trim().toLowerCase();
+          const filteredMat = allNeedRows.filter(({ m, need }) => {
+            const matchQ = !q || `${m.name} ${m.unit} ${m.category || ""}`.toLowerCase().includes(q);
+            const matchF =
+              matFilter === "all" ||
+              (matFilter === "kurang" && need > m.stock) ||
+              (matFilter === "cukup" && need <= m.stock) ||
+              (matFilter === "needed" && need > 0);
+            return matchQ && matchF;
+          });
+          const totalMatPages = Math.max(1, Math.ceil(filteredMat.length / matPageSize));
+          const safeMatPage = Math.min(matPage, totalMatPages);
+          const pagedMat = filteredMat.slice((safeMatPage - 1) * matPageSize, safeMatPage * matPageSize);
+          return (
+            <>
+              <TableToolbar
+                search={matSearch}
+                onSearch={(v) => { setMatSearch(v); setMatPage(1); }}
+                placeholder="Cari nama bahan atau satuan..."
+                filter={matFilter}
+                onFilter={(v) => { setMatFilter(v); setMatPage(1); }}
+                filterLabel="Status"
+                filters={[
+                  { value: "all", label: "Semua" },
+                  { value: "needed", label: "Dibutuhkan (> 0)" },
+                  { value: "kurang", label: "Stok Kurang" },
+                  { value: "cukup", label: "Stok Cukup" },
+                ]}
+                total={allNeedRows.length}
+                shown={filteredMat.length}
+              />
+              <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+                <thead><tr><th>Bahan</th><th>Dibutuhkan</th><th>Stok Gudang</th></tr></thead>
+                <tbody>
+                  {pagedMat.length === 0 && (
+                    <tr><td colSpan={3} className="empty-cell">Tidak ada bahan yang cocok dengan pencarian / filter.</td></tr>
+                  )}
+                  {pagedMat.map(({ m, need }) => (
+                    <tr key={m.id}>
+                      <td>{m.name}</td>
+                      <td>{fmtQty(need)} {m.unit}</td>
+                      <td style={need > m.stock ? { color: "var(--red)", fontWeight: 700 } : null}>{fmtQty(m.stock)} {m.unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+              <TablePagination
+                page={safeMatPage}
+                totalPages={totalMatPages}
+                total={filteredMat.length}
+                pageSize={matPageSize}
+                onPageChange={setMatPage}
+                onPageSizeChange={(s) => { setMatPageSize(s); setMatPage(1); }}
+              />
+            </>
+          );
+        })()}
       </div>
 
       <div className="card">
-        <div className="module-card-title"><div><h3>Capaian vs Target Bulanan</h3><p>Dihitung sejak rencana disetujui.</p></div></div>
-        {products.map((p) => {
-          const pct = monthlyTarget[p.id] > 0 ? Math.min(100, (done[p.id] / monthlyTarget[p.id]) * 100) : 0;
-          return (<div className="progress-item" key={p.id}><div className="progress-label"><span>{p.name}</span><span>{done[p.id]} / {monthlyTarget[p.id]} unit ({Math.round(pct)}%)</span></div><div className="track"><div className="fill" style={{ width: pct + "%" }} /></div></div>);
-        })}
+        <div className="module-card-title"><div><h3>Riwayat Realisasi Produksi</h3><p>{realisasi.length} laporan tercatat sejak rencana disetujui.</p></div></div>
         {renderRealisasiTable(realisasi)}
         <button type="button" className="pill" style={{ marginTop: 12 }} onClick={() => go("Pengajuan Bahan")}>Bahan kurang? Ajukan pembelian</button>
       </div>

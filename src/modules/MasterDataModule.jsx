@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { shelfOf } from "../lib/stokjadi.js";
 
@@ -20,7 +22,19 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
   const [bomDraft, setBomDraft] = useState({});
 
   const [updatedBanner, setUpdatedBanner] = useState(null);
+  const [prodSearch, setProdSearch] = useState("");
+  const [bomSearch, setBomSearch] = useState("");
   const lastSignal = useRef(0);
+  const filteredProducts = products.filter((p) => {
+    const q = prodSearch.trim().toLowerCase();
+    return !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
+  });
+  const prodPg = usePagination(filteredProducts, 5);
+  const filteredBomMats = materials.filter((m) => {
+    const q = bomSearch.trim().toLowerCase();
+    return !q || `${m.name} ${m.id} ${m.unit || ""}`.toLowerCase().includes(q);
+  });
+  const bomPg = usePagination(filteredBomMats, 5);
 
   useEffect(() => {
     if (inputSignal > 0 && inputSignal !== lastSignal.current) {
@@ -119,23 +133,41 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
             <p>Margin (laba per unit) = Harga Jual dikurangi HPP, dihitung otomatis. Gunakan tombol <b>Tambah Produk</b> di pojok kanan atas untuk menambah produk baru.</p>
           </div>
         </div>
+        <TableToolbar
+          search={prodSearch}
+          onSearch={(v) => { setProdSearch(v); prodPg.resetPage(); }}
+          placeholder="Cari nama atau kode produk..."
+          total={products.length}
+          shown={filteredProducts.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Produk</th><th>Harga Jual</th><th>HPP</th><th>Margin</th><th>Oven</th><th>Mixer</th><th>SDM</th><th>Maks/Siklus</th><th>Tahan</th><th>Aksi</th></tr></thead>
-          <tbody>{products.map((p) => (<tr key={p.id}>
-            <td><b>{p.name}</b><small style={{ display: "block", color: "var(--muted)" }}>{p.id}</small></td>
-            <td>{rp(p.price)}</td>
-            <td>{rp(p.hpp)}</td>
-            <td><b>{rp(p.margin)}</b></td>
-            <td>{p.oven} mnt</td>
-            <td>{p.mixer} mnt</td>
-            <td>{p.sdm} mnt</td>
-            <td>{p.dmax} unit</td>
-            <td>{shelfOf(p)} hari</td>
-            <td style={{ whiteSpace: "nowrap" }}>
-              <button type="button" className="icon-act" onClick={() => startEdit(p, 0)}><Icon name="edit" size={13} /> Ubah</button>
-            </td>
-          </tr>))}</tbody>
+          <tbody>
+            {prodPg.paged.length === 0 && <tr><td colSpan={10} className="empty-cell">Tidak ada produk yang cocok.</td></tr>}
+            {prodPg.paged.map((p) => (<tr key={p.id}>
+              <td><b>{p.name}</b><small style={{ display: "block", color: "var(--muted)" }}>{p.id}</small></td>
+              <td>{rp(p.price)}</td>
+              <td>{rp(p.hpp)}</td>
+              <td><b>{rp(p.margin)}</b></td>
+              <td>{p.oven} mnt</td>
+              <td>{p.mixer} mnt</td>
+              <td>{p.sdm} mnt</td>
+              <td>{p.dmax} unit</td>
+              <td>{shelfOf(p)} hari</td>
+              <td style={{ whiteSpace: "nowrap" }}>
+                <button type="button" className="icon-act" onClick={() => startEdit(p, 0)}><Icon name="edit" size={13} /> Ubah</button>
+              </td>
+            </tr>))}
+          </tbody>
         </table></div>
+        <TablePagination
+          page={prodPg.page}
+          totalPages={prodPg.totalPages}
+          total={prodPg.total}
+          pageSize={prodPg.pageSize}
+          onPageChange={prodPg.setPage}
+          onPageSizeChange={prodPg.setPageSize}
+        />
       </div>
 
       <div className="card">
@@ -145,20 +177,38 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
             <p>Menentukan kebutuhan bahan baku setiap kali dapur memproduksi atau menyusun rencana bulanan.</p>
           </div>
           <button type="button" className="primary-btn" onClick={() => openBomPopup()}>
-            <Icon name="arrowR" size={14} /> Atur Resep (BOM)
+            <Icon name="plus" size={14} /> Atur Resep (BOM)
           </button>
         </div>
+        <TableToolbar
+          search={bomSearch}
+          onSearch={(v) => { setBomSearch(v); bomPg.resetPage(); }}
+          placeholder="Cari nama bahan pada resep (BOM)..."
+          total={materials.length}
+          shown={filteredBomMats.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Bahan</th>{products.map((p) => <th key={p.id}>{p.name}</th>)}</tr></thead>
-          <tbody>{materials.map((m) => (
-            <tr key={m.id}>
-              <td><b>{m.name}</b> <small>({m.unit})</small></td>
-              {products.map((p) => (
-                <td key={p.id}>{fmtQty(p.bom[m.id] || 0)} {m.unit}</td>
-              ))}
-            </tr>
-          ))}</tbody>
+          <tbody>
+            {bomPg.paged.length === 0 && <tr><td colSpan={products.length + 1} className="empty-cell">Tidak ada bahan yang cocok.</td></tr>}
+            {bomPg.paged.map((m) => (
+              <tr key={m.id}>
+                <td><b>{m.name}</b> <small>({m.unit})</small></td>
+                {products.map((p) => (
+                  <td key={p.id}>{fmtQty(p.bom[m.id] || 0)} {m.unit}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
         </table></div>
+        <TablePagination
+          page={bomPg.page}
+          totalPages={bomPg.totalPages}
+          total={bomPg.total}
+          pageSize={bomPg.pageSize}
+          onPageChange={bomPg.setPage}
+          onPageSizeChange={bomPg.setPageSize}
+        />
       </div>
 
       {openAdd && (

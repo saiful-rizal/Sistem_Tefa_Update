@@ -216,7 +216,7 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
                     <select value={saleProdId} onChange={(e) => setSaleProdId(e.target.value)}>
                       {list.map((c) => (
                         <option key={c.product.id} value={c.product.id}>
-                          {c.product.name} — siap jual {c.fresh} pcs
+                          {c.product.name} (siap jual {c.fresh} pcs)
                         </option>
                       ))}
                     </select>

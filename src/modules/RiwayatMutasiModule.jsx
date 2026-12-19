@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 
 export default function RiwayatMutasiModule({
@@ -13,29 +15,53 @@ export default function RiwayatMutasiModule({
 }) {
   const [jenis, setJenis] = useState("Semua");
   const [bahan, setBahan] = useState("Semua");
+  const [q, setQ] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "" };
-  const rows = logs.filter((l) => (jenis === "Semua" || l.type === jenis) && (bahan === "Semua" || l.materialId === bahan));
+  const ql = q.trim().toLowerCase();
+  const rows = logs.filter((l) => {
+    const m = mat(l.materialId);
+    const matchJenis = jenis === "Semua" || l.type === jenis;
+    const matchBahan = bahan === "Semua" || l.materialId === bahan;
+    const matchQ = !ql || `${l.date} ${l.id} ${m.name} ${l.materialId} ${l.type} ${l.note || ""}`.toLowerCase().includes(ql);
+    return matchJenis && matchBahan && matchQ;
+  });
   const cnt = (t) => logs.filter((l) => l.type === t).length;
+  const pg = usePagination(rows, 10);
   return (
     <>
       <div className="module-grid four">
         <div className="card metric-card"><div className="metric-label">Total mutasi</div><div className="metric-value">{logs.length}</div></div>
         <div className="card metric-card"><div className="metric-label">Barang masuk</div><div className="metric-value">{cnt("Masuk")}</div></div>
         <div className="card metric-card"><div className="metric-label">Barang keluar</div><div className="metric-value">{cnt("Keluar")}</div></div>
-        <div className="card metric-card"><div className="metric-label">Koreksi stok</div><div className="metric-value">{cnt("Penyesuaian")}</div></div>
+        <div className="card metric-card"><div className="metric-label">Penambahan stok</div><div className="metric-value">{cnt("Penyesuaian")}</div></div>
       </div>
       <div className="card">
         <div className="module-card-title"><div><h3>Riwayat mutasi bahan baku</h3><p>{rows.length} dari {logs.length} transaksi. Dasar audit stok.</p></div>
           <div className="module-actions">
-            <select className="table-input" style={{ width: 130 }} value={jenis} onChange={(e) => setJenis(e.target.value)}>{["Semua", "Masuk", "Keluar", "Penyesuaian"].map((x) => <option key={x}>{x}</option>)}</select>
             <select className="table-input" style={{ width: 170 }} value={bahan} onChange={(e) => setBahan(e.target.value)}><option value="Semua">Semua bahan</option>{materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
             <button type="button" className="pill" onClick={() => window.print()}><Icon name="download" size={13} /> Cetak</button>
           </div></div>
+        <TableToolbar
+          search={q}
+          onSearch={(v) => { setQ(v); pg.resetPage(); }}
+          placeholder="Cari tanggal, bahan, kode, atau keterangan..."
+          filter={jenis === "Semua" ? "all" : jenis}
+          onFilter={(v) => { setJenis(v === "all" ? "Semua" : v); pg.resetPage(); }}
+          filterLabel="Jenis"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "Masuk", label: "Masuk" },
+            { value: "Keluar", label: "Keluar" },
+            { value: "Penyesuaian", label: "Penyesuaian" },
+          ]}
+          total={logs.length}
+          shown={rows.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
-          <tbody>{rows.length === 0 && <tr><td colSpan={canDeleteData ? 6 : 5} className="empty-cell">Tidak ada mutasi.</td></tr>}
-            {rows.map((l) => {
+          <tbody>{pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 6 : 5} className="empty-cell">Tidak ada mutasi.</td></tr>}
+            {pg.paged.map((l) => {
               const isPendingDel = !!pendingDeleteKeys["log:" + l.id];
               return (
                 <tr key={l.id} className={isPendingDel ? "row-pending-del" : undefined}>
@@ -59,6 +85,14 @@ export default function RiwayatMutasiModule({
               );
             })}</tbody>
         </table></div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
 
       {deleteTarget && (

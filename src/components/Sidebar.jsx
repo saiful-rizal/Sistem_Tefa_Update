@@ -103,6 +103,7 @@ const KASIR_MENU = [
 ];
 
 const BOTTOM = [
+  { id: "Notifikasi", label: "Notifikasi", icon: "bell" },
   { id: "Bantuan", label: "Panduan Penggunaan", icon: "help" },
   { id: "Keluar", label: "Ganti Akun / Keluar", icon: "logout" },
 ];
@@ -152,8 +153,7 @@ export default function Sidebar({ page, setPage, lowStockCount, allowedPages, ro
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
       <aside className={"sidebar" + (mobileOpen ? " open" : "")} aria-label="Menu navigasi">
         <div className="logo">
-          <div className="logo-main">
-            <div className="logo-badge"><Icon name="bread" size={18} style={{ color: "#fff" }} /></div>
+          <div className="logo-main" style={{ width: "100%", justifyContent: "center", textAlign: "center" }}>
             <div>
               <div className="logo-name">TEFA Bakery</div>
               <div className="logo-sub">Politeknik Negeri Jember</div>

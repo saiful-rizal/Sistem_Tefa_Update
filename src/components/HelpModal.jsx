@@ -7,7 +7,7 @@ const ROLE_HELP = {
     steps: [
       ["1", "Atur modal & rencana bulanan", "Tentukan modal dan lihat rekomendasi produksi & belanja.", "Perencanaan Modal"],
       ["2", "Cek & setujui pengajuan bahan", "Setujui permintaan belanja dari tim produksi.", "Pengajuan Bahan"],
-      ["3", "Pantau stok bahan baku", "Lihat bahan yang hampir habis dan koreksi stok jika perlu.", "Bahan Baku"],
+      ["3", "Pantau stok bahan baku", "Lihat bahan yang hampir habis dan tambah stok jika perlu.", "Bahan Baku"],
       ["4", "Lihat rekap penjualan & laba", "Pantau pemasukan kasir dan ringkasan keuangan.", "Laporan"],
     ],
   },

@@ -49,8 +49,8 @@ export function useInventoryActions(store) {
   };
 
   const setStockDirect = (materialId, newStock) => {
-    if (!guard("stock.adjust", "Koreksi stok hanya untuk Admin Utama.")) return;
-    logAudit("Koreksi stok", `${materialId} → ${newStock}`);
+    if (!guard("stock.adjust", "Tambah stok hanya untuk Admin Utama.")) return;
+    logAudit("Tambah stok", `${materialId} → ${newStock}`);
     const v = Number(newStock);
     if (!(v >= 0)) {
       notify("Stok minimal nol.", "error");
@@ -68,7 +68,7 @@ export function useInventoryActions(store) {
       note: `Stok diset manual dari ${fmtQty(mat ? mat.stock : 0)} menjadi ${fmtQty(v)}`,
     };
     setLogs((prev) => [logEntry, ...prev].slice(0, 100));
-    syncApi(() => api.createStockLog(logEntry, rounded), "Koreksi stok");
+    syncApi(() => api.createStockLog(logEntry, rounded), "Tambah stok");
     notify(`Stok ${mat ? mat.name : materialId} diperbarui.`);
   };
 

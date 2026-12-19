@@ -28,6 +28,7 @@ const PAGE_LABELS = {
   "Validasi Hapus": "Validasi Hapus Data",
   "Hak Akses": "Peran & Log Aktivitas",
   Pengaturan: "Pengaturan Sistem",
+  Notifikasi: "Semua Notifikasi",
   Bantuan: "Panduan Penggunaan",
   Keluar: "Keluar",
 };

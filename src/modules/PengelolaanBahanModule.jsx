@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import StepModal from "../components/StepModal.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
@@ -11,6 +13,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   const [f, setF] = useState(EMPTY);
   const [draft, setDraft] = useState({});
   const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [openAdd, setOpenAdd] = useState(false);
   const [editId, setEditId] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -26,9 +29,21 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   }, [inputSignal]);
 
   const usedBy = (id) => products.filter((p) => (p.bom[id] || 0) > 0).map((p) => p.name);
-  const list = materials.filter((m) => !q || (m.name + m.id).toLowerCase().includes(q.toLowerCase()));
+  const list = materials.filter((m) => {
+    const matchQ = !q || (m.name + " " + m.id + " " + (m.unit || "")).toLowerCase().includes(q.toLowerCase());
+    const isLow = m.stock < (m.minStock || 0);
+    const isUsed = usedBy(m.id).length > 0;
+    const matchF =
+      statusFilter === "all" ||
+      (statusFilter === "low" && isLow) ||
+      (statusFilter === "ok" && !isLow) ||
+      (statusFilter === "used" && isUsed) ||
+      (statusFilter === "unused" && !isUsed);
+    return matchQ && matchF;
+  });
   const low = materials.filter((m) => m.stock < (m.minStock || 0)).length;
   const value = materials.reduce((s, m) => s + m.stock * (m.price || 0), 0);
+  const pg = usePagination(list, 5);
 
   const startEdit = (m) => {
     setEditId(m.id);
@@ -62,13 +77,29 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
       <div className="card">
         <div className="module-card-title">
           <div><h3>Daftar bahan baku</h3><p>Gunakan tombol <b>Tambah Bahan</b> di pojok kanan atas untuk menambah bahan baru.</p></div>
-          <div className="search" style={{ width: 220 }}><Icon name="search" size={14} /><input placeholder="Cari bahan" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         </div>
+        <TableToolbar
+          search={q}
+          onSearch={(v) => { setQ(v); pg.resetPage(); }}
+          placeholder="Cari nama, kode, atau satuan bahan..."
+          filter={statusFilter}
+          onFilter={(v) => { setStatusFilter(v); pg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "low", label: "Di Bawah Minimum" },
+            { value: "ok", label: "Stok Aman" },
+            { value: "used", label: "Dipakai di Resep" },
+            { value: "unused", label: "Belum Dipakai" },
+          ]}
+          total={materials.length}
+          shown={list.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Kode</th><th>Nama bahan</th><th>Satuan</th><th>Harga</th><th>Stok</th><th>Stok min.</th><th>Masa simpan</th><th>Dipakai di</th><th>Aksi</th></tr></thead>
           <tbody>
-            {list.length === 0 && <tr><td colSpan={9} style={{ textAlign: "center", color: "var(--faint)" }}>Tidak ada bahan.</td></tr>}
-            {list.map((m) => {
+            {pg.paged.length === 0 && <tr><td colSpan={9} style={{ textAlign: "center", color: "var(--faint)" }}>Tidak ada bahan.</td></tr>}
+            {pg.paged.map((m) => {
               const used = usedBy(m.id);
               return (
                 <tr key={m.id}>
@@ -89,6 +120,14 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
             })}
           </tbody>
         </table></div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
         <div className="formula">Stok harian tidak diubah di sini. Tambah stok lewat <b>Barang Masuk</b>, kurangi lewat <b>Distribusi Bahan</b>, koreksi lewat <b>Stok Bahan Baku</b>. Bahan yang masih dipakai di resep tidak bisa dihapus.</div>
       </div>
 

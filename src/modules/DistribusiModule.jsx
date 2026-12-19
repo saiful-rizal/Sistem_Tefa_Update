@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import { StockStepModal } from "../components/QuickAdd.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 
 export default function DistribusiModule({
@@ -16,9 +18,16 @@ export default function DistribusiModule({
 }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [distOpen, setDistOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const lastSignal = useRef(0);
   const distributions = logs.filter((log) => log.type === "Keluar");
   const mat = (id) => materials.find((item) => item.id === id) || { name: id, unit: "" };
+  const filteredDist = distributions.filter((log) => {
+    const material = mat(log.materialId);
+    const q = search.trim().toLowerCase();
+    return !q || `${log.date} ${log.id} ${material.name} ${log.materialId} ${log.note || ""}`.toLowerCase().includes(q);
+  });
+  const pg = usePagination(filteredDist, 5);
 
   useEffect(() => {
     if (inputSignal > 0 && inputSignal !== lastSignal.current) {
@@ -76,12 +85,19 @@ export default function DistribusiModule({
           <div><h3>Riwayat distribusi</h3><p>{distributions.length} transaksi distribusi tercatat.</p></div>
           <button type="button" className="primary-btn" onClick={() => window.print()}><Icon name="download" size={14} /> Cetak</button>
         </div>
+        <TableToolbar
+          search={search}
+          onSearch={(v) => { setSearch(v); pg.resetPage(); }}
+          placeholder="Cari tanggal, bahan, kode, atau keterangan..."
+          total={distributions.length}
+          shown={filteredDist.length}
+        />
         <div className="data-table-wrap">
           <table className="data-table">
             <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
             <tbody>
-              {distributions.length === 0 && <tr><td colSpan={canDeleteData ? 5 : 4} className="empty-cell">Belum ada distribusi.</td></tr>}
-              {distributions.map((log) => {
+              {pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 5 : 4} className="empty-cell">{distributions.length === 0 ? "Belum ada distribusi." : "Tidak ada data yang cocok."}</td></tr>}
+              {pg.paged.map((log) => {
                 const material = mat(log.materialId);
                 const isPendingDel = !!pendingDeleteKeys["log:" + log.id];
                 return (
@@ -107,6 +123,14 @@ export default function DistribusiModule({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
 
       {deleteTarget && (

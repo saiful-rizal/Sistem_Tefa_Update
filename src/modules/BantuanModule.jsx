@@ -1,5 +1,6 @@
 import React from "react";
 import Icon from "../components/Icon.jsx";
+import { ROLES } from "../lib/roles.js";
 
 const ROLE_GUIDES = {
   utama: {
@@ -78,6 +79,48 @@ export default function BantuanModule({ roleId = "utama", go }) {
               <div><b>{x[0]}</b><p>{x[1]}</p></div>
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="module-card-title">
+          <div>
+            <h3>Tugas, Wewenang & Pembatasan Peran</h3>
+            <p>Ringkasan peran dan batasan akses setiap pengguna di dalam sistem TEFA Bakery.</p>
+          </div>
+        </div>
+        <div className="module-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+          {Object.values(ROLES).map((r) => {
+            const isCurrent = r.id === roleId;
+            return (
+              <div
+                className="card"
+                key={r.id}
+                style={{
+                  border: isCurrent ? "1.5px solid var(--green)" : "1px solid var(--line)",
+                  boxShadow: "none",
+                }}
+              >
+                <div className="module-card-title">
+                  <div>
+                    <h3 style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      {r.label}
+                      {isCurrent && (
+                        <span className="chip-status ok" style={{ fontSize: 10, padding: "2px 8px" }}>
+                          <span className="dot"></span>Peran Anda
+                        </span>
+                      )}
+                    </h3>
+                    <p>{r.tagline}</p>
+                  </div>
+                </div>
+                <h4 style={{ fontSize: 13, margin: "6px 0" }}>Tugas & wewenang</h4>
+                <ul className="role-list">{r.duties.map((d) => <li key={d}>{d}</li>)}</ul>
+                <h4 style={{ fontSize: 13, margin: "12px 0 6px" }}>Pembatasan</h4>
+                <ul className="role-list lim">{r.limits.map((d) => <li key={d}>{d}</li>)}</ul>
+              </div>
+            );
+          })}
         </div>
       </div>
 

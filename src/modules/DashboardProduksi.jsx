@@ -155,7 +155,7 @@ export default function DashboardProduksi({
             </div>
             <div className="module-actions">
               <button type="button" className="pill" onClick={() => go("Proses Produksi")}>Mulai Batch</button>
-              <button type="button" className="primary-btn" onClick={() => go("Rencana Produksi")}>Input Hasil <Icon name="arrowR" size={14} /></button>
+              <button type="button" className="primary-btn" onClick={() => go("Rencana Produksi")}><Icon name="plus" size={14} /> Input Hasil</button>
             </div>
           </div>
           {items.length === 0 ? (

@@ -27,7 +27,6 @@ export default function Login({ onLogin }) {
         <section className="login-panel">
           <div className="login-brand">
             <div className="login-brand-row">
-              <div className="logo-badge"><Icon name="bread" size={20} style={{ color: "#fff" }} /></div>
               <div>
                 <b>TEFA Bakery</b>
                 <span>Sistem Produksi, Stok & Kasir</span>

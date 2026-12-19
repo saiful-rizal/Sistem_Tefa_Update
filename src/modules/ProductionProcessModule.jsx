@@ -279,7 +279,7 @@ export default function ProductionProcessModule({
             ["Produk", shortName(cancelTarget.productName)],
             ["Adonan", `${cancelTarget.kg} kg`],
           ]}
-          note="Bahan yang sudah ditimbang tidak dikembalikan otomatis ke gudang; lakukan koreksi stok jika diperlukan."
+          note="Bahan yang sudah ditimbang tidak dikembalikan otomatis ke gudang; lakukan tambah stok jika diperlukan."
           tone="danger"
           icon="alert"
           confirmLabel="Ya, Batalkan Batch"

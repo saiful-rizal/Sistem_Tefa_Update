@@ -18,7 +18,7 @@ router.post("/products", async (req, res) => {
   if (!p.id || !p.name) return res.status(400).json({ error: "Data produk tidak lengkap." });
 
   await getPool().query(
-    `INSERT INTO products
+    `INSERT INTO produk
      (id, name, price, hpp, margin, oven, mixer, sdm, dmin, dmax, shelf_days, berat_adonan, bom_json, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -44,7 +44,7 @@ router.post("/products", async (req, res) => {
 router.patch("/products/:id", async (req, res) => {
   const { id } = req.params;
   const patch = req.body || {};
-  const [rows] = await getPool().query("SELECT * FROM products WHERE id = ? LIMIT 1", [id]);
+  const [rows] = await getPool().query("SELECT * FROM produk WHERE id = ? LIMIT 1", [id]);
   if (!rows.length) return res.status(404).json({ error: "Produk tidak ditemukan." });
 
   const cur = rows[0];
@@ -54,7 +54,7 @@ router.patch("/products/:id", async (req, res) => {
   const bom = patch.bom !== undefined ? patch.bom : parseJson(cur.bom_json, {});
 
   await getPool().query(
-    `UPDATE products
+    `UPDATE produk
      SET name = ?, price = ?, hpp = ?, margin = ?, oven = ?, mixer = ?, sdm = ?,
          dmin = ?, dmax = ?, shelf_days = ?, berat_adonan = ?, bom_json = ?
      WHERE id = ?`,
@@ -85,7 +85,7 @@ router.post("/materials", async (req, res) => {
 
   await withTransaction(async (conn) => {
     await conn.query(
-      `INSERT INTO materials (id, name, unit, category, stock, price, min_stock, shelf_days, sort_order)
+      `INSERT INTO bahan_baku (id, name, unit, category, stock, price, min_stock, shelf_days, sort_order)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         material.id,
@@ -107,12 +107,12 @@ router.post("/materials", async (req, res) => {
 router.patch("/materials/:id", async (req, res) => {
   const { id } = req.params;
   const patch = req.body || {};
-  const [rows] = await getPool().query("SELECT * FROM materials WHERE id = ? LIMIT 1", [id]);
+  const [rows] = await getPool().query("SELECT * FROM bahan_baku WHERE id = ? LIMIT 1", [id]);
   if (!rows.length) return res.status(404).json({ error: "Bahan tidak ditemukan." });
 
   const cur = rows[0];
   await getPool().query(
-    `UPDATE materials
+    `UPDATE bahan_baku
      SET name = ?, unit = ?, category = ?, stock = ?, price = ?, min_stock = ?, shelf_days = ?
      WHERE id = ?`,
     [
@@ -132,13 +132,13 @@ router.patch("/materials/:id", async (req, res) => {
 router.delete("/materials/:id", async (req, res) => {
   const { id } = req.params;
   await withTransaction(async (conn) => {
-    await conn.query("DELETE FROM materials WHERE id = ?", [id]);
-    const [products] = await conn.query("SELECT id, bom_json FROM products");
+    await conn.query("DELETE FROM bahan_baku WHERE id = ?", [id]);
+    const [products] = await conn.query("SELECT id, bom_json FROM produk");
     for (const p of products) {
       const bom = parseJson(p.bom_json, {});
       if (Object.prototype.hasOwnProperty.call(bom, id)) {
         delete bom[id];
-        await conn.query("UPDATE products SET bom_json = ? WHERE id = ?", [JSON.stringify(bom), p.id]);
+        await conn.query("UPDATE produk SET bom_json = ? WHERE id = ?", [JSON.stringify(bom), p.id]);
       }
     }
   });

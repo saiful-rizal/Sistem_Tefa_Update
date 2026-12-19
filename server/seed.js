@@ -17,19 +17,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_PATH = path.resolve(__dirname, "../src/data/tefa-data.json");
 
 const TABLES_TO_RESET = [
-  "delete_requests",
-  "audit_logs",
-  "production_runs",
-  "waste_logs",
-  "sales",
-  "transactions",
-  "production_batches",
-  "purchase_requests",
-  "production_reports",
-  "orders",
-  "stock_logs",
-  "materials",
-  "products",
+  "permintaan_hapus_data",
+  "log_aktivitas",
+  "proses_produksi",
+  "roti_terbuang",
+  "penjualan",
+  "transaksi_kasir",
+  "batch_produk_jadi",
+  "pengajuan_bahan",
+  "laporan_produksi",
+  "pesanan_pelanggan",
+  "riwayat_stok_bahan",
+  "bahan_baku",
+  "produk",
 ];
 
 export function hashPassword(password) {
@@ -59,12 +59,12 @@ export async function seedDatabase({ forceReset = false } = {}) {
   return withTransaction(async (conn) => {
     for (const user of USERS) {
       await conn.query(
-        "INSERT IGNORE INTO users (username, password_hash, role, name) VALUES (?, ?, ?, ?)",
+        "INSERT IGNORE INTO pengguna (username, password_hash, role, name) VALUES (?, ?, ?, ?)",
         [user.username, hashPassword(user.password), user.role, user.name]
       );
     }
 
-    const [[{ cnt }]] = await conn.query("SELECT COUNT(*) AS cnt FROM products");
+    const [[{ cnt }]] = await conn.query("SELECT COUNT(*) AS cnt FROM produk");
     if (cnt > 0 && !forceReset) return { seeded: false };
 
     if (forceReset) {
@@ -88,7 +88,7 @@ export async function seedDatabase({ forceReset = false } = {}) {
     for (let i = 0; i < products.length; i += 1) {
       const p = products[i];
       await conn.query(
-        `INSERT INTO products
+        `INSERT INTO produk
          (id, name, price, hpp, margin, oven, mixer, sdm, dmin, dmax, shelf_days, berat_adonan, bom_json, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -113,7 +113,7 @@ export async function seedDatabase({ forceReset = false } = {}) {
     for (let i = 0; i < materials.length; i += 1) {
       const m = materials[i];
       await conn.query(
-        `INSERT INTO materials
+        `INSERT INTO bahan_baku
          (id, name, unit, category, stock, price, min_stock, shelf_days, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -134,7 +134,7 @@ export async function seedDatabase({ forceReset = false } = {}) {
 
     for (const ord of [...baseOrders, ...demo.orders].reverse()) {
       await conn.query(
-        `INSERT INTO orders
+        `INSERT INTO pesanan_pelanggan
          (id, act, product_id, emoji, tint, sub, deadline, qty, status, st, note, payment_method, recording_method)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -161,7 +161,7 @@ export async function seedDatabase({ forceReset = false } = {}) {
 
     for (const req of [...demo.requests].reverse()) {
       await conn.query(
-        `INSERT INTO purchase_requests
+        `INSERT INTO pengajuan_bahan
          (id, req_date, requested_by, material_id, qty, reason, status, decided_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -181,7 +181,7 @@ export async function seedDatabase({ forceReset = false } = {}) {
 
     for (const trx of [...demo.transactions].reverse()) {
       await conn.query(
-        `INSERT INTO transactions
+        `INSERT INTO transaksi_kasir
          (id, trx_date, ts, items_json, total, method, paid, change_amount, ref, cashier_by, no_stock)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -204,14 +204,14 @@ export async function seedDatabase({ forceReset = false } = {}) {
 
     for (const w of demo.waste) {
       await conn.query(
-        "INSERT INTO waste_logs (id, waste_date, product_id, qty, recorded_by) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO roti_terbuang (id, waste_date, product_id, qty, recorded_by) VALUES (?, ?, ?, ?, ?)",
         [w.id, w.date, w.productId, w.qty ?? 0, w.by || "-"]
       );
     }
 
     if (forceReset) {
       await conn.query(
-        "INSERT INTO audit_logs (id, ts, user_name, role_label, action, detail, denied) VALUES (?, ?, ?, ?, ?, ?, 0)",
+        "INSERT INTO log_aktivitas (id, ts, user_name, role_label, action, detail, denied) VALUES (?, ?, ?, ?, ?, ?, 0)",
         ["AUD" + Date.now(), new Date().toISOString(), "Admin Utama", "Admin Utama", "Reset data", "Semua data dikembalikan ke awal"]
       );
     }

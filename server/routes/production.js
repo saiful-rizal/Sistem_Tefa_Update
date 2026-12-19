@@ -30,7 +30,7 @@ router.post("/production-runs", async (req, res) => {
     await updateMaterialStocks(conn, materialUpdates);
     await insertStockLogs(conn, stockLogs);
     await conn.query(
-      `INSERT INTO production_runs
+      `INSERT INTO proses_produksi
        (id, run_date, product_id, product_name, kg, units, started_at, finished_at, current_stage, status, started_by, stages_json)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -58,7 +58,7 @@ router.patch("/production-runs/:id", async (req, res) => {
 
   await withTransaction(async (conn) => {
     await conn.query(
-      `UPDATE production_runs
+      `UPDATE proses_produksi
        SET stages_json = COALESCE(?, stages_json),
            current_stage = COALESCE(?, current_stage),
            status = COALESCE(?, status),

@@ -280,7 +280,7 @@ export default function QuickAdd({ materials = [], onAddLog, onAddOrder, preset 
     return (
       <>
         <button type="button" className="primary-btn" onClick={openOrder}>
-          <Icon name="arrowR" size={14} /> Tambah Pesanan
+          <Icon name="plus" size={14} /> Tambah Pesanan
         </button>
         {modal === "pesanan" && <OrderStepModal onAddOrder={onAddOrder} onDone={close} />}
       </>
@@ -293,7 +293,7 @@ export default function QuickAdd({ materials = [], onAddLog, onAddOrder, preset 
       <>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="primary-btn" onClick={() => openStock("Masuk")}>
-            <Icon name="arrowR" size={14} /> Barang Masuk
+            <Icon name="plus" size={14} /> Barang Masuk
           </button>
         </div>
         {modal === "stok" && (
@@ -315,7 +315,7 @@ export default function QuickAdd({ materials = [], onAddLog, onAddOrder, preset 
     return (
       <>
         <button type="button" className="primary-btn" onClick={() => openStock("Keluar")}>
-          <Icon name="arrowR" size={14} /> Catat Distribusi
+          <Icon name="plus" size={14} /> Catat Distribusi
         </button>
         {modal === "stok" && (
           <StockStepModal

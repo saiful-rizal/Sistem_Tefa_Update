@@ -155,6 +155,7 @@ export default function App() {
     ((roleId === "kasir" || roleId === "produksi") && soonOrExpiredCount > 0 ? 1 : 0) +
     (activeOrdersCount > 0 ? 1 : 0) +
     (roleId === "utama" ? 1 : 0);
+  badges.Notifikasi = notifCount || null;
 
   if (!session) return <Login onLogin={login} />;
 

@@ -1,10 +1,10 @@
-CREATE DATABASE IF NOT EXISTS tefa_bakery
+CREATE DATABASE IF NOT EXISTS tefabakery
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE tefa_bakery;
+USE tefabakery;
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE IF NOT EXISTS pengguna (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(64) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
@@ -13,13 +13,13 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS app_settings (
+CREATE TABLE IF NOT EXISTS pengaturan_aplikasi (
   setting_key VARCHAR(64) NOT NULL PRIMARY KEY,
   value_json JSON NOT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS products (
+CREATE TABLE IF NOT EXISTS produk (
   id VARCHAR(32) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(150) NOT NULL,
@@ -35,10 +35,10 @@ CREATE TABLE IF NOT EXISTS products (
   berat_adonan DECIMAL(10,2) NOT NULL DEFAULT 50,
   bom_json JSON NOT NULL,
   sort_order INT NOT NULL DEFAULT 0,
-  KEY idx_products_seq (seq)
+  KEY idx_produk_seq (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS materials (
+CREATE TABLE IF NOT EXISTS bahan_baku (
   id VARCHAR(32) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(150) NOT NULL,
@@ -49,10 +49,10 @@ CREATE TABLE IF NOT EXISTS materials (
   min_stock DECIMAL(14,4) NOT NULL DEFAULT 0,
   shelf_days INT NOT NULL DEFAULT 90,
   sort_order INT NOT NULL DEFAULT 0,
-  KEY idx_materials_seq (seq)
+  KEY idx_bahan_baku_seq (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS stock_logs (
+CREATE TABLE IF NOT EXISTS riwayat_stok_bahan (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   log_date VARCHAR(20) NOT NULL,
@@ -61,11 +61,12 @@ CREATE TABLE IF NOT EXISTS stock_logs (
   qty DECIMAL(14,4) NOT NULL DEFAULT 0,
   note TEXT,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_stock_logs_seq (seq),
-  KEY idx_stock_logs_material (material_id)
+  KEY idx_riwayat_stok_seq (seq),
+  KEY idx_riwayat_stok_bahan (material_id),
+  CONSTRAINT fk_riwayat_stok_bahan_baku FOREIGN KEY (material_id) REFERENCES bahan_baku (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS orders (
+CREATE TABLE IF NOT EXISTS pesanan_pelanggan (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   act VARCHAR(150) NOT NULL,
@@ -81,10 +82,12 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_method VARCHAR(32) NOT NULL DEFAULT 'Tunai',
   recording_method VARCHAR(64) NOT NULL DEFAULT 'Manual',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_orders_seq (seq)
+  KEY idx_pesanan_seq (seq),
+  KEY idx_pesanan_produk (product_id),
+  CONSTRAINT fk_pesanan_produk FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS production_reports (
+CREATE TABLE IF NOT EXISTS laporan_produksi (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   report_date VARCHAR(20) NOT NULL,
@@ -94,10 +97,10 @@ CREATE TABLE IF NOT EXISTS production_reports (
   note TEXT,
   created_by VARCHAR(120) NOT NULL DEFAULT '-',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_production_reports_seq (seq)
+  KEY idx_laporan_produksi_seq (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS purchase_requests (
+CREATE TABLE IF NOT EXISTS pengajuan_bahan (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   req_date VARCHAR(20) NOT NULL,
@@ -108,10 +111,12 @@ CREATE TABLE IF NOT EXISTS purchase_requests (
   status VARCHAR(32) NOT NULL DEFAULT 'Menunggu',
   decided_by VARCHAR(120) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_purchase_requests_seq (seq)
+  KEY idx_pengajuan_bahan_seq (seq),
+  KEY idx_pengajuan_bahan_id (material_id),
+  CONSTRAINT fk_pengajuan_bahan_baku FOREIGN KEY (material_id) REFERENCES bahan_baku (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS production_batches (
+CREATE TABLE IF NOT EXISTS batch_produk_jadi (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   product_id VARCHAR(32) NOT NULL,
@@ -119,11 +124,12 @@ CREATE TABLE IF NOT EXISTS production_batches (
   qty INT NOT NULL DEFAULT 0,
   remaining INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_production_batches_seq (seq),
-  KEY idx_production_batches_product (product_id)
+  KEY idx_batch_produk_seq (seq),
+  KEY idx_batch_produk_id (product_id),
+  CONSTRAINT fk_batch_produk FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS transactions (
+CREATE TABLE IF NOT EXISTS transaksi_kasir (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   trx_date VARCHAR(20) NOT NULL,
@@ -137,11 +143,11 @@ CREATE TABLE IF NOT EXISTS transactions (
   cashier_by VARCHAR(120) NOT NULL DEFAULT '-',
   no_stock TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_transactions_seq (seq),
-  KEY idx_transactions_date (trx_date)
+  KEY idx_transaksi_seq (seq),
+  KEY idx_transaksi_tgl (trx_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS sales (
+CREATE TABLE IF NOT EXISTS penjualan (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   sale_date VARCHAR(20) NOT NULL,
@@ -150,11 +156,14 @@ CREATE TABLE IF NOT EXISTS sales (
   sold_by VARCHAR(120) NOT NULL DEFAULT '-',
   trx_id VARCHAR(64) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_sales_seq (seq),
-  KEY idx_sales_product (product_id)
+  KEY idx_penjualan_seq (seq),
+  KEY idx_penjualan_produk (product_id),
+  KEY idx_penjualan_trx (trx_id),
+  CONSTRAINT fk_penjualan_produk FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_penjualan_transaksi FOREIGN KEY (trx_id) REFERENCES transaksi_kasir (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS waste_logs (
+CREATE TABLE IF NOT EXISTS roti_terbuang (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   waste_date VARCHAR(20) NOT NULL,
@@ -162,10 +171,12 @@ CREATE TABLE IF NOT EXISTS waste_logs (
   qty INT NOT NULL DEFAULT 0,
   recorded_by VARCHAR(120) NOT NULL DEFAULT '-',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_waste_logs_seq (seq)
+  KEY idx_roti_terbuang_seq (seq),
+  KEY idx_roti_terbuang_produk (product_id),
+  CONSTRAINT fk_roti_terbuang_produk FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS production_runs (
+CREATE TABLE IF NOT EXISTS proses_produksi (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   run_date VARCHAR(20) NOT NULL,
@@ -180,10 +191,12 @@ CREATE TABLE IF NOT EXISTS production_runs (
   started_by VARCHAR(120) NOT NULL DEFAULT '-',
   stages_json JSON NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_production_runs_seq (seq)
+  KEY idx_proses_produksi_seq (seq),
+  KEY idx_proses_produksi_produk (product_id),
+  CONSTRAINT fk_proses_produksi_produk FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS audit_logs (
+CREATE TABLE IF NOT EXISTS log_aktivitas (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   ts VARCHAR(40) NOT NULL,
@@ -193,10 +206,10 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   detail TEXT,
   denied TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_audit_logs_seq (seq)
+  KEY idx_log_aktivitas_seq (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS delete_requests (
+CREATE TABLE IF NOT EXISTS permintaan_hapus_data (
   id VARCHAR(64) NOT NULL PRIMARY KEY,
   seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   target_type VARCHAR(32) NOT NULL,
@@ -211,5 +224,5 @@ CREATE TABLE IF NOT EXISTS delete_requests (
   decided_by VARCHAR(120) NULL,
   decided_at VARCHAR(40) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_delete_requests_seq (seq)
+  KEY idx_permintaan_hapus_seq (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

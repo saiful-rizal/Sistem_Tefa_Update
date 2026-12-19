@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function BarangMasukModule({ materials, logs, plan, onAddLog, inputSignal = 0 }) {
@@ -8,10 +10,17 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
   const [initialStep, setInitialStep] = useState(0);
   const [f, setF] = useState({ materialId: materials[0] ? materials[0].id : "", qty: "", note: "" });
   const [updatedBanner, setUpdatedBanner] = useState(null);
+  const [search, setSearch] = useState("");
   const lastSignal = useRef(0);
 
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", stock: 0 };
   const masuk = logs.filter((l) => l.type === "Masuk");
+  const filteredMasuk = masuk.filter((l) => {
+    const m = mat(l.materialId);
+    const q = search.trim().toLowerCase();
+    return !q || `${l.date} ${l.id} ${m.name} ${l.note || ""}`.toLowerCase().includes(q);
+  });
+  const pg = usePagination(filteredMasuk, 5);
   const saran = (plan && plan.shopping ? plan.shopping : []).filter((s) => s.buy > 0);
 
   const openBlank = () => {
@@ -54,18 +63,33 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
           <div className="module-list">{saran.map((s) => (
             <div className="module-list-row" key={s.id}>
               <div className="row-main"><strong>{s.name}: {fmtQty(s.buy)} {s.unit}</strong><span>{rp(s.cost)} • {s.freq}</span></div>
-              <button type="button" className="pill" onClick={() => openFromSaran(s)}><Icon name="arrowR" size={13} /> Input</button>
+              <button type="button" className="pill" onClick={() => openFromSaran(s)}><Icon name="plus" size={13} /> Input</button>
             </div>))}</div>
         )}
       </div>
 
       <div className="card">
         <div className="module-card-title"><div><h3>Riwayat barang masuk</h3><p>{masuk.length} transaksi.</p></div></div>
+        <TableToolbar
+          search={search}
+          onSearch={(v) => { setSearch(v); pg.resetPage(); }}
+          placeholder="Cari tanggal, bahan, kode, atau keterangan..."
+          total={masuk.length}
+          shown={filteredMasuk.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th></tr></thead>
-          <tbody>{masuk.length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--faint)" }}>Belum ada barang masuk.</td></tr>}
-            {masuk.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>Masuk {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.note}</td></tr>))}</tbody>
+          <tbody>{pg.paged.length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--faint)" }}>{masuk.length === 0 ? "Belum ada barang masuk." : "Tidak ada data yang cocok."}</td></tr>}
+            {pg.paged.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>Masuk {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.note}</td></tr>))}</tbody>
         </table></div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
 
       {openMasuk && (
@@ -94,7 +118,7 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
                   <div>
                     <label>Bahan Baku</label>
                     <select value={f.materialId} onChange={(e) => setF({ ...f, materialId: e.target.value })}>
-                      {materials.map((m) => <option key={m.id} value={m.id}>{m.name} — sisa {fmtQty(m.stock)} {m.unit}</option>)}
+                      {materials.map((m) => <option key={m.id} value={m.id}>{m.name} (sisa {fmtQty(m.stock)} {m.unit})</option>)}
                     </select>
                   </div>
                   <div className="formula" style={{ marginTop: 0 }}>

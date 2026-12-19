@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function PengajuanModule({
@@ -26,7 +28,17 @@ export default function PengajuanModule({
   const [f, setF] = useState({ materialId: materials[0]?.id || "", qty: "", reason: "" });
   const [confirmModal, setConfirmModal] = useState(null);
   const [updatedBanner, setUpdatedBanner] = useState(null);
+  const [reqSearch, setReqSearch] = useState("");
+  const [reqStatus, setReqStatus] = useState("all");
   const lastSignal = useRef(0);
+  const filteredReq = requests.filter((r) => {
+    const m = materials.find((x) => x.id === r.materialId) || { name: r.materialId };
+    const q = reqSearch.trim().toLowerCase();
+    const matchQ = !q || `${r.date} ${m.name} ${r.by || ""} ${r.reason || ""} ${r.status || ""}`.toLowerCase().includes(q);
+    const matchF = reqStatus === "all" || r.status === reqStatus;
+    return matchQ && matchF;
+  });
+  const pg = usePagination(filteredReq, 5);
 
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", price: 0, stock: 0 };
   const st = { Menunggu: "warn", Disetujui: "ok", Diterima: "ok", Ditolak: "err" };
@@ -81,7 +93,7 @@ export default function PengajuanModule({
           <div className="preset-row">
             {kritis.map((m) => (
               <button type="button" key={m.id} className="pill" onClick={() => quickFill(m)}>
-                <Icon name="arrowR" size={13} /> {m.name} (sisa {fmtQty(m.stock)} {m.unit})
+                <Icon name="plus" size={13} /> {m.name} (sisa {fmtQty(m.stock)} {m.unit})
               </button>
             ))}
           </div>
@@ -99,10 +111,27 @@ export default function PengajuanModule({
 
       <div className="card">
         <div className="module-card-title"><div><h3>Daftar Pengajuan</h3></div></div>
+        <TableToolbar
+          search={reqSearch}
+          onSearch={(v) => { setReqSearch(v); pg.resetPage(); }}
+          placeholder="Cari tanggal, bahan, pengaju, atau alasan..."
+          filter={reqStatus}
+          onFilter={(v) => { setReqStatus(v); pg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "Menunggu", label: "Menunggu" },
+            { value: "Disetujui", label: "Disetujui" },
+            { value: "Ditolak", label: "Ditolak" },
+            { value: "Diterima", label: "Diterima" },
+          ]}
+          total={requests.length}
+          shown={filteredReq.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th>{canFinance && <th>Estimasi Biaya</th>}<th>Pengaju</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr></thead>
-          <tbody>{requests.length === 0 && <tr><td colSpan={canFinance ? 8 : 7} className="empty-cell">Belum ada pengajuan.</td></tr>}
-            {requests.map((r) => {
+          <tbody>{pg.paged.length === 0 && <tr><td colSpan={canFinance ? 8 : 7} className="empty-cell">{requests.length === 0 ? "Belum ada pengajuan." : "Tidak ada pengajuan yang cocok."}</td></tr>}
+            {pg.paged.map((r) => {
               const m = mat(r.materialId);
               const isPendingDel = !!pendingDeleteKeys["request:" + r.id];
               return (
@@ -139,6 +168,14 @@ export default function PengajuanModule({
               );
             })}</tbody>
         </table></div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
 
       {openAdd && (
@@ -167,7 +204,7 @@ export default function PengajuanModule({
                   <div>
                     <label>Pilih Bahan</label>
                     <select value={f.materialId} onChange={(e) => setF({ ...f, materialId: e.target.value })}>
-                      {materials.map((m) => <option key={m.id} value={m.id}>{m.name} — sisa {fmtQty(m.stock)} {m.unit}</option>)}
+                      {materials.map((m) => <option key={m.id} value={m.id}>{m.name} (sisa {fmtQty(m.stock)} {m.unit})</option>)}
                     </select>
                   </div>
                   <div className="formula" style={{ marginTop: 0 }}>

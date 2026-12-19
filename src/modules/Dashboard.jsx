@@ -306,7 +306,7 @@ export default function Dashboard({
         <div className="head-actions">
           {canManageSettings && (
             <button type="button" className="primary-btn" onClick={openParamPopup}>
-              <Icon name="arrowR" size={14} /> Input Parameter
+              <Icon name="plus" size={14} /> Input Parameter
             </button>
           )}
           <QuickAdd materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} preset="semua" />

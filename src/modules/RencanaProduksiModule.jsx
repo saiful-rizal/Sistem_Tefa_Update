@@ -30,6 +30,10 @@ export default function RencanaProduksiModule({
   const [matSearch, setMatSearch] = useState("");
   const [matFilter, setMatFilter] = useState("all");
   const [realSearch, setRealSearch] = useState("");
+  const [realFilter, setRealFilter] = useState("all");
+  const [realDateFrom, setRealDateFrom] = useState("");
+  const [realDateTo, setRealDateTo] = useState("");
+  const [realSort, setRealSort] = useState("newest");
   const [realPage, setRealPage] = useState(1);
   const [realPageSize, setRealPageSize] = useState(5);
   const [matPage, setMatPage] = useState(1);
@@ -47,9 +51,22 @@ export default function RencanaProduksiModule({
 
   const renderRealisasiTable = (rows) => {
     const q = realSearch.trim().toLowerCase();
-    const filteredRows = q
-      ? rows.filter((r) => `${r.date} ${r.day} ${r.by} ${r.note}`.toLowerCase().includes(q))
-      : rows;
+    const filteredRows = rows
+      .filter((r) => {
+        const matchF =
+          realFilter === "all" ||
+          (realFilter === "reject" && Number(r.reject) > 0) ||
+          (realFilter === "clean" && Number(r.reject) <= 0);
+        const matchFrom = !realDateFrom || r.date >= realDateFrom;
+        const matchTo = !realDateTo || r.date <= realDateTo;
+        const matchQ = !q || `${r.date} ${r.day} ${r.by} ${r.note}`.toLowerCase().includes(q);
+        return matchF && matchFrom && matchTo && matchQ;
+      })
+      .sort((a, b) => {
+        if (realSort === "oldest") return a.date.localeCompare(b.date);
+        if (realSort === "reject_desc") return Number(b.reject) - Number(a.reject);
+        return b.date.localeCompare(a.date);
+      });
     const totalPages = Math.max(1, Math.ceil(filteredRows.length / realPageSize));
     const safePage = Math.min(realPage, totalPages);
     const pagedRows = filteredRows.slice((safePage - 1) * realPageSize, safePage * realPageSize);
@@ -59,6 +76,25 @@ export default function RencanaProduksiModule({
           search={realSearch}
           onSearch={(v) => { setRealSearch(v); setRealPage(1); }}
           placeholder="Cari tanggal, petugas, atau catatan..."
+          dateFrom={realDateFrom}
+          onDateFrom={(v) => { setRealDateFrom(v); setRealPage(1); }}
+          dateTo={realDateTo}
+          onDateTo={(v) => { setRealDateTo(v); setRealPage(1); }}
+          filter={realFilter}
+          onFilter={(v) => { setRealFilter(v); setRealPage(1); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "clean", label: "Tanpa Reject" },
+            { value: "reject", label: "Ada Reject" },
+          ]}
+          sort={realSort}
+          onSort={(v) => { setRealSort(v); setRealPage(1); }}
+          sorts={[
+            { value: "newest", label: "Terbaru" },
+            { value: "oldest", label: "Terlama" },
+            { value: "reject_desc", label: "Reject terbanyak" },
+          ]}
           total={rows.length}
           shown={filteredRows.length}
         />

@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 
 const STATUS_STYLE = {
   Menunggu: "warn",
@@ -10,10 +12,22 @@ const STATUS_STYLE = {
 
 export default function ValidasiHapusModule({ deleteRequests = [], canValidate = false, onValidate }) {
   const [filter, setFilter] = useState("Semua");
+  const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [confirmItem, setConfirmItem] = useState(null);
 
   const count = (s) => deleteRequests.filter((d) => d.status === s).length;
-  const rows = deleteRequests.filter((d) => filter === "Semua" || d.status === filter);
+  const rows = deleteRequests.filter((d) => {
+    const matchF = filter === "Semua" || d.status === filter;
+    const dDate = (d.requestedAt || "").slice(0, 10);
+    const matchFrom = !dateFrom || dDate >= dateFrom;
+    const matchTo = !dateTo || dDate <= dateTo;
+    const q = search.trim().toLowerCase();
+    const matchQ = !q || `${d.targetLabel} ${d.summary || ""} ${d.reason || ""} ${d.requestedBy || ""}`.toLowerCase().includes(q);
+    return matchF && matchFrom && matchTo && matchQ;
+  });
+  const pg = usePagination(rows, 5);
 
   return (
     <>
@@ -61,6 +75,27 @@ export default function ValidasiHapusModule({ deleteRequests = [], canValidate =
           </div>
         </div>
 
+        <TableToolbar
+          search={search}
+          onSearch={(v) => { setSearch(v); pg.resetPage(); }}
+          placeholder="Cari jenis data, ringkasan, alasan, atau pengaju..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
+          filter={filter === "Semua" ? "all" : filter}
+          onFilter={(v) => { setFilter(v === "all" ? "Semua" : v); pg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "Menunggu", label: "Menunggu" },
+            { value: "Disetujui", label: "Disetujui" },
+            { value: "Ditolak", label: "Ditolak" },
+          ]}
+          total={deleteRequests.length}
+          shown={rows.length}
+        />
+
         <div className="data-table-wrap">
           <table className="data-table">
             <thead>
@@ -75,14 +110,14 @@ export default function ValidasiHapusModule({ deleteRequests = [], canValidate =
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && (
+              {pg.paged.length === 0 && (
                 <tr>
                   <td colSpan={canValidate ? 7 : 6} className="empty-cell">
                     Belum ada permintaan penghapusan data{filter !== "Semua" ? ` dengan status ${filter}` : ""}.
                   </td>
                 </tr>
               )}
-              {rows.map((d) => (
+              {pg.paged.map((d) => (
                 <tr key={d.id}>
                   <td style={{ whiteSpace: "nowrap" }}>{new Date(d.requestedAt).toLocaleString("id-ID")}</td>
                   <td><b>{d.targetLabel}</b></td>
@@ -130,6 +165,14 @@ export default function ValidasiHapusModule({ deleteRequests = [], canValidate =
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          total={pg.total}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+        />
       </div>
 
       {confirmItem && (

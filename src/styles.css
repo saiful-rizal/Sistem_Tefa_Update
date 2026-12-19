@@ -241,6 +241,9 @@ tbody tr:last-child td{border-bottom:none}
 .table-filter-group{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px 8px}
 .table-filter-label{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap}
 .table-filter-group select{border:0;outline:0;background:transparent;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
+.table-date-group{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px 8px;flex-wrap:wrap}
+.table-date-group input[type=date]{border:0;outline:0;background:transparent;font-size:12px;font-weight:600;color:var(--ink);font-family:inherit;cursor:pointer;max-width:128px}
+.table-date-sep{font-size:11px;color:var(--muted)}
 .table-toolbar-meta{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
 .table-toolbar-meta b{color:var(--ink)}
 

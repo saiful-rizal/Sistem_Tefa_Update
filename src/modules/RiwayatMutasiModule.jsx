@@ -16,16 +16,28 @@ export default function RiwayatMutasiModule({
   const [jenis, setJenis] = useState("Semua");
   const [bahan, setBahan] = useState("Semua");
   const [q, setQ] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sort, setSort] = useState("newest");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "" };
   const ql = q.trim().toLowerCase();
-  const rows = logs.filter((l) => {
-    const m = mat(l.materialId);
-    const matchJenis = jenis === "Semua" || l.type === jenis;
-    const matchBahan = bahan === "Semua" || l.materialId === bahan;
-    const matchQ = !ql || `${l.date} ${l.id} ${m.name} ${l.materialId} ${l.type} ${l.note || ""}`.toLowerCase().includes(ql);
-    return matchJenis && matchBahan && matchQ;
-  });
+  const rows = logs
+    .filter((l) => {
+      const m = mat(l.materialId);
+      const matchJenis = jenis === "Semua" || l.type === jenis;
+      const matchBahan = bahan === "Semua" || l.materialId === bahan;
+      const matchFrom = !dateFrom || l.date >= dateFrom;
+      const matchTo = !dateTo || l.date <= dateTo;
+      const matchQ = !ql || `${l.date} ${l.id} ${m.name} ${l.materialId} ${l.type} ${l.note || ""}`.toLowerCase().includes(ql);
+      return matchJenis && matchBahan && matchFrom && matchTo && matchQ;
+    })
+    .sort((a, b) => {
+      if (sort === "oldest") return a.date.localeCompare(b.date);
+      if (sort === "qty_desc") return Number(b.qty) - Number(a.qty);
+      if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
+      return b.date.localeCompare(a.date);
+    });
   const cnt = (t) => logs.filter((l) => l.type === t).length;
   const pg = usePagination(rows, 10);
   return (
@@ -46,6 +58,10 @@ export default function RiwayatMutasiModule({
           search={q}
           onSearch={(v) => { setQ(v); pg.resetPage(); }}
           placeholder="Cari tanggal, bahan, kode, atau keterangan..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={jenis === "Semua" ? "all" : jenis}
           onFilter={(v) => { setJenis(v === "all" ? "Semua" : v); pg.resetPage(); }}
           filterLabel="Jenis"
@@ -54,6 +70,14 @@ export default function RiwayatMutasiModule({
             { value: "Masuk", label: "Masuk" },
             { value: "Keluar", label: "Keluar" },
             { value: "Penyesuaian", label: "Penyesuaian" },
+          ]}
+          sort={sort}
+          onSort={(v) => { setSort(v); pg.resetPage(); }}
+          sorts={[
+            { value: "newest", label: "Terbaru" },
+            { value: "oldest", label: "Terlama" },
+            { value: "qty_desc", label: "Jumlah terbanyak" },
+            { value: "qty_asc", label: "Jumlah terkecil" },
           ]}
           total={logs.length}
           shown={rows.length}

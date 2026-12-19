@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
+import { RingProgress } from "../components/RingProgress.jsx";
 import StepModal from "../components/StepModal.jsx";
 import { rp } from "../lib/format.js";
 import { CAPACITY_RULES } from "../lib/roles.js";
@@ -115,14 +116,26 @@ export default function BiayaKapasitasModule({ params, setParam, products, notif
         <div className="module-card-title">
           <div><h3>2. Pembagian biaya 60/20/10/10</h3><p>Setiap rupiah modal dibagi 60% bahan utama, 20% penunjang, 10% isian, dan 10% overhead.</p></div>
         </div>
-        <div className="split-grid" style={{ marginTop: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
           {split.map((c) => (
-            <div className="split-card" key={c.key}>
-              <div className="split-pct">{c.pct}%</div>
-              <b>{c.label}</b>
-              <div className="split-rp">{rp(c.rp)}</div>
-              <small>{c.note}</small>
-              <div className="track"><div className="fill" style={{ width: c.pct + "%" }} /></div>
+            <div
+              key={c.key}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                padding: "12px 14px",
+                border: "1px solid var(--line)",
+                borderRadius: 12,
+                background: "#FAFCFB",
+              }}
+            >
+              <RingProgress pct={c.pct} label={c.label} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>{c.label}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: "var(--green-dark)", marginTop: 2 }}>{rp(c.rp)}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{c.note}</div>
+              </div>
             </div>
           ))}
         </div>

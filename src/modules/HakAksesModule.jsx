@@ -9,6 +9,8 @@ export default function HakAksesModule({ audit }) {
   const [permGroup, setPermGroup] = useState("all");
   const [auditSearch, setAuditSearch] = useState("");
   const [auditFilter, setAuditFilter] = useState("all");
+  const [auditDateFrom, setAuditDateFrom] = useState("");
+  const [auditDateTo, setAuditDateTo] = useState("");
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
   const tick = (v) => <span style={{ color: v ? "var(--green-text)" : "var(--faint)", fontWeight: 800 }}>{v ? "Ya" : "Tidak"}</span>;
   const pq = permSearch.trim().toLowerCase();
@@ -17,8 +19,11 @@ export default function HakAksesModule({ audit }) {
   const aq = auditSearch.trim().toLowerCase();
   const visibleAudit = audit.filter((a) => {
     const matchF = auditFilter === "all" || (auditFilter === "denied" ? a.denied : !a.denied);
+    const aDate = (a.ts || "").slice(0, 10);
+    const matchFrom = !auditDateFrom || aDate >= auditDateFrom;
+    const matchTo = !auditDateTo || aDate <= auditDateTo;
     const matchQ = !aq || `${a.user} ${a.role} ${a.action} ${a.detail || ""}`.toLowerCase().includes(aq);
-    return matchF && matchQ;
+    return matchF && matchFrom && matchTo && matchQ;
   });
   const auditPg = usePagination(visibleAudit, 10);
   return (
@@ -56,6 +61,10 @@ export default function HakAksesModule({ audit }) {
             search={auditSearch}
             onSearch={(v) => { setAuditSearch(v); auditPg.resetPage(); }}
             placeholder="Cari pengguna, peran, atau aktivitas..."
+            dateFrom={auditDateFrom}
+            onDateFrom={(v) => { setAuditDateFrom(v); auditPg.resetPage(); }}
+            dateTo={auditDateTo}
+            onDateTo={(v) => { setAuditDateTo(v); auditPg.resetPage(); }}
             filter={auditFilter}
             onFilter={(v) => { setAuditFilter(v); auditPg.resetPage(); }}
             filterLabel="Status"

@@ -23,16 +23,30 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
 
   const [updatedBanner, setUpdatedBanner] = useState(null);
   const [prodSearch, setProdSearch] = useState("");
+  const [prodFilter, setProdFilter] = useState("all");
   const [bomSearch, setBomSearch] = useState("");
+  const [bomFilter, setBomFilter] = useState("all");
   const lastSignal = useRef(0);
   const filteredProducts = products.filter((p) => {
     const q = prodSearch.trim().toLowerCase();
-    return !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
+    const sd = shelfOf(p);
+    const matchF =
+      prodFilter === "all" ||
+      (prodFilter === "short" && sd <= 3) ||
+      (prodFilter === "long" && sd > 3);
+    const matchQ = !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
+    return matchF && matchQ;
   });
   const prodPg = usePagination(filteredProducts, 5);
   const filteredBomMats = materials.filter((m) => {
     const q = bomSearch.trim().toLowerCase();
-    return !q || `${m.name} ${m.id} ${m.unit || ""}`.toLowerCase().includes(q);
+    const isUsed = products.some((p) => (p.bom[m.id] || 0) > 0);
+    const matchF =
+      bomFilter === "all" ||
+      (bomFilter === "used" && isUsed) ||
+      (bomFilter === "unused" && !isUsed);
+    const matchQ = !q || `${m.name} ${m.id} ${m.unit || ""}`.toLowerCase().includes(q);
+    return matchF && matchQ;
   });
   const bomPg = usePagination(filteredBomMats, 5);
 
@@ -137,6 +151,14 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           search={prodSearch}
           onSearch={(v) => { setProdSearch(v); prodPg.resetPage(); }}
           placeholder="Cari nama atau kode produk..."
+          filter={prodFilter}
+          onFilter={(v) => { setProdFilter(v); prodPg.resetPage(); }}
+          filterLabel="Masa Simpan"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "short", label: "≤ 3 hari" },
+            { value: "long", label: "> 3 hari" },
+          ]}
           total={products.length}
           shown={filteredProducts.length}
         />
@@ -184,6 +206,14 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           search={bomSearch}
           onSearch={(v) => { setBomSearch(v); bomPg.resetPage(); }}
           placeholder="Cari nama bahan pada resep (BOM)..."
+          filter={bomFilter}
+          onFilter={(v) => { setBomFilter(v); bomPg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "used", label: "Dipakai di Resep" },
+            { value: "unused", label: "Belum Dipakai" },
+          ]}
           total={materials.length}
           shown={filteredBomMats.length}
         />

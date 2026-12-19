@@ -19,14 +19,29 @@ export default function DistribusiModule({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [distOpen, setDistOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [matFilter, setMatFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sort, setSort] = useState("newest");
   const lastSignal = useRef(0);
   const distributions = logs.filter((log) => log.type === "Keluar");
   const mat = (id) => materials.find((item) => item.id === id) || { name: id, unit: "" };
-  const filteredDist = distributions.filter((log) => {
-    const material = mat(log.materialId);
-    const q = search.trim().toLowerCase();
-    return !q || `${log.date} ${log.id} ${material.name} ${log.materialId} ${log.note || ""}`.toLowerCase().includes(q);
-  });
+  const filteredDist = distributions
+    .filter((log) => {
+      const material = mat(log.materialId);
+      const q = search.trim().toLowerCase();
+      const matchF = matFilter === "all" || log.materialId === matFilter;
+      const matchFrom = !dateFrom || log.date >= dateFrom;
+      const matchTo = !dateTo || log.date <= dateTo;
+      const matchQ = !q || `${log.date} ${log.id} ${material.name} ${log.materialId} ${log.note || ""}`.toLowerCase().includes(q);
+      return matchF && matchFrom && matchTo && matchQ;
+    })
+    .sort((a, b) => {
+      if (sort === "oldest") return a.date.localeCompare(b.date);
+      if (sort === "qty_desc") return Number(b.qty) - Number(a.qty);
+      if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
+      return b.date.localeCompare(a.date);
+    });
   const pg = usePagination(filteredDist, 5);
 
   useEffect(() => {
@@ -89,6 +104,22 @@ export default function DistribusiModule({
           search={search}
           onSearch={(v) => { setSearch(v); pg.resetPage(); }}
           placeholder="Cari tanggal, bahan, kode, atau keterangan..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
+          filter={matFilter}
+          onFilter={(v) => { setMatFilter(v); pg.resetPage(); }}
+          filterLabel="Bahan"
+          filters={[{ value: "all", label: "Semua bahan" }, ...materials.map((m) => ({ value: m.id, label: m.name }))]}
+          sort={sort}
+          onSort={(v) => { setSort(v); pg.resetPage(); }}
+          sorts={[
+            { value: "newest", label: "Terbaru" },
+            { value: "oldest", label: "Terlama" },
+            { value: "qty_desc", label: "Jumlah terbanyak" },
+            { value: "qty_asc", label: "Jumlah terkecil" },
+          ]}
           total={distributions.length}
           shown={filteredDist.length}
         />

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { loadLocal, saveLocal, predictCoverage } from "../lib/optimasi-lp.js";
 
@@ -33,6 +35,8 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
   const [inputOpen, setInputOpen] = useState(false);
   const [draft, setDraft] = useState(cfg);
   const [updatedBanner, setUpdatedBanner] = useState(false);
+  const [matSearch, setMatSearch] = useState("");
+  const [matFilter, setMatFilter] = useState("all");
   const lastSignal = useRef(0);
 
   useEffect(() => {
@@ -106,6 +110,16 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
   const previewFc = useMemo(() => (inputOpen ? computeForecast(draft) : fc), [inputOpen, draft, res, products, materials, coverage, fc]);
 
   const crit = fc.materialRows.filter((r) => r.status === "Kritis" || r.status === "Habis" || r.suggestBuy > 0.05);
+  const filteredMatRows = fc.materialRows.filter(({ m, suggestBuy }) => {
+    const q = matSearch.trim().toLowerCase();
+    const matchQ = !q || `${m.name} ${m.id} ${m.unit || ""}`.toLowerCase().includes(q);
+    const matchF =
+      matFilter === "all" ||
+      (matFilter === "kurang" && suggestBuy > 0.05) ||
+      (matFilter === "cukup" && suggestBuy <= 0.05);
+    return matchQ && matchF;
+  });
+  const matPg = usePagination(filteredMatRows, 5);
   const productTargets = fc.targetProducts.filter((t) => t.daily > 0).map((t) => `${t.product.name} ${t.daily.toLocaleString("id-ID")} unit/hr`).join(" • ") || "0 unit";
   const focusLabel = cfg.focusProductId === "ALL" ? "Semua Produk" : (products.find((p) => p.id === cfg.focusProductId) || {}).name || cfg.focusProductId;
 
@@ -241,19 +255,64 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
           </div>
         )}
         <div style={{ height: 10 }} />
-        <div className="module-list">
-          {fc.materialRows.map(({ m, needDay, horizonNeed, suggestBuy, daysLabel }) => (
-            <div className="module-list-row" key={m.id}>
-              <div className="row-main">
-                <strong>{m.name}</strong>
-                <span>Pakai {fmtQty(needDay)} {m.unit}/hari • butuh {fc.horizon} hr: {fmtQty(horizonNeed)} {m.unit} • sisa {fmtQty(m.stock)} {m.unit}</span>
-              </div>
-              <div className="row-end">
-                {daysLabel} {daysLabel !== "Belum terpakai" ? "hari" : ""}<small style={suggestBuy > 0.05 ? { color: "var(--red)", fontWeight: 700 } : undefined}>{suggestBuy > 0.05 ? "beli " + fmtQty(Math.ceil(suggestBuy * 10) / 10) + " " + m.unit : "cukup"}</small>
-              </div>
-            </div>
-          ))}
+        <TableToolbar
+          search={matSearch}
+          onSearch={(v) => { setMatSearch(v); matPg.resetPage(); }}
+          placeholder="Cari nama bahan atau satuan..."
+          filter={matFilter}
+          onFilter={(v) => { setMatFilter(v); matPg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "kurang", label: "Perlu Beli" },
+            { value: "cukup", label: "Cukup" },
+          ]}
+          total={fc.materialRows.length}
+          shown={filteredMatRows.length}
+        />
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Bahan</th>
+                <th>Pakai / Hari</th>
+                <th>Butuh ({fc.horizon} hr)</th>
+                <th>Sisa Stok</th>
+                <th>Tahan</th>
+                <th>Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matPg.paged.length === 0 && (
+                <tr><td colSpan={6} className="empty-cell">Tidak ada bahan yang cocok dengan pencarian / filter.</td></tr>
+              )}
+              {matPg.paged.map(({ m, needDay, horizonNeed, suggestBuy, daysLabel }) => (
+                <tr key={m.id}>
+                  <td><b>{m.name}</b><small style={{ display: "block", color: "var(--muted)" }}>{m.id}</small></td>
+                  <td>{fmtQty(needDay)} {m.unit}</td>
+                  <td>{fmtQty(horizonNeed)} {m.unit}</td>
+                  <td>{fmtQty(m.stock)} {m.unit}</td>
+                  <td>{daysLabel} {daysLabel !== "Belum terpakai" ? "hari" : ""}</td>
+                  <td>
+                    {suggestBuy > 0.05 ? (
+                      <span className="chip-status warn"><span className="dot"></span>Beli {fmtQty(Math.ceil(suggestBuy * 10) / 10)} {m.unit}</span>
+                    ) : (
+                      <span className="chip-status ok"><span className="dot"></span>Cukup</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+        <TablePagination
+          page={matPg.page}
+          totalPages={matPg.totalPages}
+          total={matPg.total}
+          pageSize={matPg.pageSize}
+          onPageChange={matPg.setPage}
+          onPageSizeChange={matPg.setPageSize}
+        />
       </div>
 
       <div className="card">

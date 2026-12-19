@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
+import TableToolbar from "../components/TableToolbar.jsx";
+import TablePagination, { usePagination } from "../components/TablePagination.jsx";
 import { rp } from "../lib/format.js";
 
 const statusOf = (c) =>
@@ -20,12 +22,40 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
   const [saleQty, setSaleQty] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [updatedBanner, setUpdatedBanner] = useState(null);
+  const [batchSearch, setBatchSearch] = useState("");
+  const [batchStatus, setBatchStatus] = useState("all");
+  const [batchDateFrom, setBatchDateFrom] = useState("");
+  const [batchDateTo, setBatchDateTo] = useState("");
+  const [salesSearch, setSalesSearch] = useState("");
+  const [salesProdFilter, setSalesProdFilter] = useState("all");
+  const [salesDateFrom, setSalesDateFrom] = useState("");
+  const [salesDateTo, setSalesDateTo] = useState("");
   const lastSignal = useRef(0);
 
   const list = products.map((p) => stokJadi[p.id]);
   const expiredTotal = list.reduce((s, c) => s + c.expiredQty, 0);
   const totalFresh = list.reduce((s, c) => s + c.fresh, 0);
   const all = list.flatMap((c) => c.items.map((i) => ({ ...i, product: c.product })));
+  const filteredBatches = all.filter((b) => {
+    const q = batchSearch.trim().toLowerCase();
+    const matchQ = !q || `${b.product.name} ${b.date}`.toLowerCase().includes(q);
+    const statusKey = b.expired ? "expired" : b.left <= 1 ? "soon" : "ok";
+    const matchF = batchStatus === "all" || statusKey === batchStatus;
+    const matchFrom = !batchDateFrom || b.date >= batchDateFrom;
+    const matchTo = !batchDateTo || b.date <= batchDateTo;
+    return matchQ && matchF && matchFrom && matchTo;
+  });
+  const batchPg = usePagination(filteredBatches, 5);
+  const filteredSales = sales.filter((s) => {
+    const q = salesSearch.trim().toLowerCase();
+    const pName = (products.find((p) => p.id === s.productId) || {}).name || "";
+    const matchF = salesProdFilter === "all" || s.productId === salesProdFilter;
+    const matchFrom = !salesDateFrom || s.date >= salesDateFrom;
+    const matchTo = !salesDateTo || s.date <= salesDateTo;
+    const matchQ = !q || `${s.date} ${pName} ${s.by || ""}`.toLowerCase().includes(q);
+    return matchF && matchFrom && matchTo && matchQ;
+  });
+  const salesPg = usePagination(filteredSales, 5);
   const wasteMonth = waste.filter((w) => w.date.slice(0, 7) === new Date().toISOString().slice(0, 7));
   const todaySales = sales.filter((s) => s.date === new Date().toISOString().slice(0, 10));
   const todaySold = todaySales.reduce((s, x) => s + x.qty, 0);
@@ -171,23 +201,74 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
 
       <div className="card">
         <div className="module-card-title"><div><h3>Rincian Stok per Batch</h3><p>Setiap hasil produksi memiliki tanggal produksi dan batas jual masing-masing.</p></div></div>
+        <TableToolbar
+          search={batchSearch}
+          onSearch={(v) => { setBatchSearch(v); batchPg.resetPage(); }}
+          placeholder="Cari nama produk atau tanggal produksi..."
+          dateFrom={batchDateFrom}
+          onDateFrom={(v) => { setBatchDateFrom(v); batchPg.resetPage(); }}
+          dateTo={batchDateTo}
+          onDateTo={(v) => { setBatchDateTo(v); batchPg.resetPage(); }}
+          filter={batchStatus}
+          onFilter={(v) => { setBatchStatus(v); batchPg.resetPage(); }}
+          filterLabel="Status"
+          filters={[
+            { value: "all", label: "Semua" },
+            { value: "ok", label: "Aman" },
+            { value: "soon", label: "Segera jual" },
+            { value: "expired", label: "Kedaluwarsa" },
+          ]}
+          total={all.length}
+          shown={filteredBatches.length}
+        />
         <div className="data-table-wrap"><table className="data-table">
           <thead><tr><th>Produk</th><th>Tanggal Produksi</th><th>Sisa</th><th>Umur</th><th>Batas Jual</th><th>Status</th></tr></thead>
-          <tbody>{all.length === 0 && <tr><td colSpan={6} className="empty-cell">Belum ada stok jadi. Stok bertambah otomatis setelah batch produksi selesai.</td></tr>}
-            {all.map((b) => (<tr key={b.id}><td><b>{b.product.name}</b></td><td>{b.date}</td><td>{b.remaining} pcs</td><td>{b.age} hari</td><td>{b.expired ? "lewat" : b.left === 0 ? "hari ini" : `${b.left} hari lagi`}</td>
+          <tbody>{batchPg.paged.length === 0 && <tr><td colSpan={6} className="empty-cell">{all.length === 0 ? "Belum ada stok jadi. Stok bertambah otomatis setelah batch produksi selesai." : "Tidak ada batch yang cocok."}</td></tr>}
+            {batchPg.paged.map((b) => (<tr key={b.id}><td><b>{b.product.name}</b></td><td>{b.date}</td><td>{b.remaining} pcs</td><td>{b.age} hari</td><td>{b.expired ? "lewat" : b.left === 0 ? "hari ini" : `${b.left} hari lagi`}</td>
               <td><span className={"chip-status " + (b.expired ? "err" : b.left <= 1 ? "warn" : "ok")}><span className="dot"></span>{b.expired ? "Kedaluwarsa" : b.left <= 1 ? "Segera jual" : "Aman"}</span></td></tr>))}
           </tbody>
         </table></div>
+        <TablePagination
+          page={batchPg.page}
+          totalPages={batchPg.totalPages}
+          total={batchPg.total}
+          pageSize={batchPg.pageSize}
+          onPageChange={batchPg.setPage}
+          onPageSizeChange={batchPg.setPageSize}
+        />
       </div>
 
       <div className="card">
         <div className="module-card-title"><div><h3>Riwayat Penjualan Terakhir</h3></div></div>
+        <TableToolbar
+          search={salesSearch}
+          onSearch={(v) => { setSalesSearch(v); salesPg.resetPage(); }}
+          placeholder="Cari tanggal, produk, atau petugas..."
+          dateFrom={salesDateFrom}
+          onDateFrom={(v) => { setSalesDateFrom(v); salesPg.resetPage(); }}
+          dateTo={salesDateTo}
+          onDateTo={(v) => { setSalesDateTo(v); salesPg.resetPage(); }}
+          filter={salesProdFilter}
+          onFilter={(v) => { setSalesProdFilter(v); salesPg.resetPage(); }}
+          filterLabel="Produk"
+          filters={[{ value: "all", label: "Semua produk" }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+          total={sales.length}
+          shown={filteredSales.length}
+        />
         <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Tanggal</th><th>Produk</th><th>Terjual</th><th>Dicatat oleh</th></tr></thead>
-          <tbody>{sales.length === 0 && <tr><td colSpan={4} className="empty-cell">Belum ada penjualan.</td></tr>}
-            {sales.slice(0, 10).map((s) => (<tr key={s.id}><td>{s.date}</td><td>{(products.find((p) => p.id === s.productId) || {}).name}</td><td><b>{s.qty} pcs</b></td><td>{s.by}</td></tr>))}
+          <tbody>{salesPg.paged.length === 0 && <tr><td colSpan={4} className="empty-cell">{sales.length === 0 ? "Belum ada penjualan." : "Tidak ada data yang cocok."}</td></tr>}
+            {salesPg.paged.map((s) => (<tr key={s.id}><td>{s.date}</td><td>{(products.find((p) => p.id === s.productId) || {}).name}</td><td><b>{s.qty} pcs</b></td><td>{s.by}</td></tr>))}
           </tbody>
         </table></div>
+        <TablePagination
+          page={salesPg.page}
+          totalPages={salesPg.totalPages}
+          total={salesPg.total}
+          pageSize={salesPg.pageSize}
+          onPageChange={salesPg.setPage}
+          onPageSizeChange={salesPg.setPageSize}
+        />
       </div>
 
       {saleModalOpen && (

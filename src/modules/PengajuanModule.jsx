@@ -30,14 +30,26 @@ export default function PengajuanModule({
   const [updatedBanner, setUpdatedBanner] = useState(null);
   const [reqSearch, setReqSearch] = useState("");
   const [reqStatus, setReqStatus] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sort, setSort] = useState("newest");
   const lastSignal = useRef(0);
-  const filteredReq = requests.filter((r) => {
-    const m = materials.find((x) => x.id === r.materialId) || { name: r.materialId };
-    const q = reqSearch.trim().toLowerCase();
-    const matchQ = !q || `${r.date} ${m.name} ${r.by || ""} ${r.reason || ""} ${r.status || ""}`.toLowerCase().includes(q);
-    const matchF = reqStatus === "all" || r.status === reqStatus;
-    return matchQ && matchF;
-  });
+  const filteredReq = requests
+    .filter((r) => {
+      const m = materials.find((x) => x.id === r.materialId) || { name: r.materialId };
+      const q = reqSearch.trim().toLowerCase();
+      const matchQ = !q || `${r.date} ${m.name} ${r.by || ""} ${r.reason || ""} ${r.status || ""}`.toLowerCase().includes(q);
+      const matchF = reqStatus === "all" || r.status === reqStatus;
+      const matchFrom = !dateFrom || r.date >= dateFrom;
+      const matchTo = !dateTo || r.date <= dateTo;
+      return matchQ && matchF && matchFrom && matchTo;
+    })
+    .sort((a, b) => {
+      if (sort === "oldest") return a.date.localeCompare(b.date);
+      if (sort === "qty_desc") return Number(b.qty) - Number(a.qty);
+      if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
+      return b.date.localeCompare(a.date);
+    });
   const pg = usePagination(filteredReq, 5);
 
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", price: 0, stock: 0 };
@@ -115,6 +127,10 @@ export default function PengajuanModule({
           search={reqSearch}
           onSearch={(v) => { setReqSearch(v); pg.resetPage(); }}
           placeholder="Cari tanggal, bahan, pengaju, atau alasan..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={reqStatus}
           onFilter={(v) => { setReqStatus(v); pg.resetPage(); }}
           filterLabel="Status"
@@ -124,6 +140,14 @@ export default function PengajuanModule({
             { value: "Disetujui", label: "Disetujui" },
             { value: "Ditolak", label: "Ditolak" },
             { value: "Diterima", label: "Diterima" },
+          ]}
+          sort={sort}
+          onSort={(v) => { setSort(v); pg.resetPage(); }}
+          sorts={[
+            { value: "newest", label: "Terbaru" },
+            { value: "oldest", label: "Terlama" },
+            { value: "qty_desc", label: "Jumlah terbanyak" },
+            { value: "qty_asc", label: "Jumlah terkecil" },
           ]}
           total={requests.length}
           shown={filteredReq.length}

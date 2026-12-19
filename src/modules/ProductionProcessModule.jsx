@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
+import { RingProgress } from "../components/RingProgress.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
 import Pipeline, { fmtClock } from "../components/Pipeline.jsx";
@@ -82,15 +83,22 @@ export default function ProductionProcessModule({
       )}
 
       <section className="card">
-        <div className="module-card-title">
-          <div>
-            <h3>Kapasitas Adonan Hari Ini</h3>
-            <p>{dayName()} • mode aktif: <b>{cap.label}</b> (diatur Admin Utama di menu Kapasitas & Biaya).</p>
+        <div className="module-card-title" style={{ marginBottom: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <RingProgress
+              pct={cap.max > 0 ? Math.min(100, (usedKg / cap.max) * 100) : 0}
+              size={58}
+              stroke={6}
+              color={usedKg / cap.max > 0.85 ? "#D97706" : "#157347"}
+              label="Kapasitas Adonan Hari Ini"
+            />
+            <div>
+              <h3>Kapasitas Adonan Hari Ini</h3>
+              <p>{dayName()} • mode aktif: <b>{cap.label}</b> • terpakai <b>{usedKg} dari {cap.max} kg</b>.</p>
+            </div>
           </div>
           <span className={"chip-status " + (left > 0 ? "ok" : "warn")}><span className="dot"></span>Sisa {left} kg</span>
         </div>
-        <div className="progress-label"><span>Adonan terpakai hari ini</span><span>{usedKg} dari {cap.max} kg</span></div>
-        <div className="track big"><div className={"fill" + (usedKg / cap.max > 0.85 ? " warn" : "")} style={{ width: Math.min(100, (usedKg / cap.max) * 100) + "%" }} /></div>
       </section>
 
       <section className="card">

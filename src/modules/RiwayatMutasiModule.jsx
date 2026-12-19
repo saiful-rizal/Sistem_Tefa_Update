@@ -46,7 +46,7 @@ export default function RiwayatMutasiModule({
                     {isPendingDel && <span className="chip-status warn" style={{ marginTop: 4, display: "inline-flex" }}><span className="dot"></span>Menunggu validasi hapus</span>}
                   </td>
                   <td><span className={"st " + (l.type === "Masuk" ? "done" : l.type === "Keluar" ? "wait" : "process")}><span className="dot"></span>{l.type}</span></td>
-                  <td><b>{l.type === "Penyesuaian" ? "→ " : l.type === "Keluar" ? "− " : "+ "}{fmtQty(l.qty)} {mat(l.materialId).unit}</b></td>
+                  <td><b>{l.type === "Penyesuaian" ? "→ " : l.type === "Keluar" ? "Keluar " : "Masuk "}{fmtQty(l.qty)} {mat(l.materialId).unit}</b></td>
                   <td>{l.note}</td>
                   {canDeleteData && (
                     <td style={{ whiteSpace: "nowrap" }}>

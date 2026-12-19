@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
-import QuickAdd from "../components/QuickAdd.jsx";
+import { StockStepModal } from "../components/QuickAdd.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import { fmtQty } from "../lib/format.js";
 
@@ -8,15 +8,24 @@ export default function DistribusiModule({
   materials,
   logs,
   onAddLog,
-  onAddOrder,
   canDeleteData = false,
   canValidateDelete = false,
   pendingDeleteKeys = {},
   onRequestDelete,
+  inputSignal = 0,
 }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [distOpen, setDistOpen] = useState(false);
+  const lastSignal = useRef(0);
   const distributions = logs.filter((log) => log.type === "Keluar");
   const mat = (id) => materials.find((item) => item.id === id) || { name: id, unit: "" };
+
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current) {
+      lastSignal.current = inputSignal;
+      setDistOpen(true);
+    }
+  }, [inputSignal]);
 
   return (
     <>
@@ -42,14 +51,25 @@ export default function DistribusiModule({
         <div className="module-card-title">
           <div>
             <h3>Distribusi bahan ke produksi</h3>
-            <p>Catat bahan baku yang dikeluarkan untuk pemakaian produksi, kerusakan, atau susut.</p>
+            <p>Gunakan tombol <b>Catat Distribusi</b> di pojok kanan atas untuk mencatat bahan keluar ke dapur.</p>
           </div>
-          <QuickAdd materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} preset="distribusi" />
         </div>
-        <div className="formula">
+        <div className="formula" style={{ marginTop: 0 }}>
           <b>Catatan stok:</b> setiap distribusi otomatis mengurangi stok dan langsung terlihat oleh Admin Utama pada laporan serta dashboard.
         </div>
       </div>
+
+      {distOpen && (
+        <StockStepModal
+          materials={materials}
+          arahAwal="Keluar"
+          fixedType="Keluar"
+          onAddLog={onAddLog}
+          onDone={() => setDistOpen(false)}
+          title="Catat Distribusi Bahan Baku"
+          desc="Catat bahan yang disalurkan untuk produksi dalam 3 langkah."
+        />
+      )}
 
       <div className="card">
         <div className="module-card-title">
@@ -72,7 +92,7 @@ export default function DistribusiModule({
                       <small style={{ display: "block", color: "var(--muted)" }}>{log.materialId} • {log.id}</small>
                       {isPendingDel && <span className="chip-status warn" style={{ marginTop: 4, display: "inline-flex" }}><span className="dot"></span>Menunggu validasi hapus</span>}
                     </td>
-                    <td><b>− {fmtQty(log.qty)} {material.unit}</b></td>
+                    <td><b>Keluar {fmtQty(log.qty)} {material.unit}</b></td>
                     <td>{log.note}</td>
                     {canDeleteData && (
                       <td style={{ whiteSpace: "nowrap" }}>

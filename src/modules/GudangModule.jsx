@@ -1,18 +1,50 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
+import StepModal from "../components/StepModal.jsx";
 import { rp, fmtQty } from "../lib/format.js";
-import { stockStatusClass } from "../lib/solver.js";
+import { stockStatusClass } from "../lib/optimasi-lp.js";
 
-export default function GudangModule({ res, materials, logs, coverage, stockValue, onSetStock, canFinance = true, canAdjust = true, go, roleId }) {
-  const [editId, setEditId] = useState(null);
-  const [editVal, setEditVal] = useState("");
+export default function GudangModule({ res, materials, logs, coverage, stockValue, onSetStock, canFinance = true, canAdjust = true, go, roleId, inputSignal = 0 }) {
+  const [opnameOpen, setOpnameOpen] = useState(false);
+  const [opnameMatId, setOpnameMatId] = useState(materials[0] ? materials[0].id : "");
+  const [opnameVal, setOpnameVal] = useState("");
+  const [updatedBanner, setUpdatedBanner] = useState(null);
+  const lastSignal = useRef(0);
+
   const kritisList = materials.filter((m) => {
     const c = coverage[m.id];
     return c && (c.status === "Kritis" || c.status === "Habis");
   });
 
+  const openOpname = (mat) => {
+    const target = mat || materials[0];
+    if (!target) return;
+    setOpnameMatId(target.id);
+    setOpnameVal(String(target.stock));
+    setOpnameOpen(true);
+  };
+
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current && canAdjust) {
+      lastSignal.current = inputSignal;
+      openOpname();
+    }
+  }, [inputSignal, canAdjust]);
+
+  const selectedMat = materials.find((m) => m.id === opnameMatId);
+  const newNum = Number(opnameVal);
+  const opnameValid = Boolean(selectedMat) && opnameVal !== "" && Number.isFinite(newNum) && newNum >= 0;
+  const delta = selectedMat && opnameValid ? Math.round((newNum - selectedMat.stock) * 100) / 100 : 0;
+
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
+
       <div className="module-grid four">
         <div className="card metric-card">
           <div className="metric-label">{canFinance ? "Nilai persediaan" : "Jenis bahan"}</div>
@@ -103,9 +135,11 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
                   <div className="row-main"><strong>Persetujuan Pengajuan</strong><span>Tinjau permintaan beli bahan dari tim dapur</span></div>
                   <button type="button" className="pill" onClick={() => go && go("Pengajuan Bahan")}>Tinjau</button>
                 </div>
-                <div className="module-list-row">
-                  <div className="row-main"><strong>Koreksi Stok (Opname)</strong><span>Klik angka stok pada tabel di bawah untuk mengubah langsung</span></div>
-                </div>
+                {canAdjust && (
+                  <div className="module-list-row">
+                    <div className="row-main"><strong>Koreksi Stok (Opname)</strong><span>Gunakan tombol Koreksi Stok di pojok kanan atas atau klik angka stok di tabel</span></div>
+                  </div>
+                )}
               </>
             )}
             {roleId === "produksi" && (
@@ -134,9 +168,11 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
         <div className="module-card-title">
           <div>
             <h3>Rincian Stok & Kebutuhan Produksi</h3>
-            <p>{canAdjust ? "Klik nilai pada kolom Stok Gudang untuk melakukan koreksi stok manual (stock opname)." : "Pantau ketersediaan stok bahan baku saat ini."}</p>
+            <p>{canAdjust ? "Klik nilai pada kolom Stok Gudang untuk melakukan koreksi stok manual (opname) lewat popup." : "Pantau ketersediaan stok bahan baku saat ini."}</p>
           </div>
-          <button type="button" className="primary-btn" onClick={() => window.print()}><Icon name="download" size={14} /> Cetak Daftar</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="primary-btn" onClick={() => window.print()}><Icon name="download" size={14} /> Cetak Daftar</button>
+          </div>
         </div>
         <div className="data-table-wrap">
           <table className="data-table">
@@ -151,20 +187,11 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
                     <td><b>{m.name}</b><small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>{m.id} • min {fmtQty(m.minStock || 0)} {m.unit}</small></td>
                     {canFinance && <td>Rp {Number(m.price || 0).toLocaleString("id-ID")}/{m.unit}</td>}
                     <td>
-                      {canAdjust && editId === m.id ? (
-                        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                          <input
-                            type="number" min="0" step="0.1" value={editVal} onChange={(e) => setEditVal(e.target.value)}
-                            style={{ width: 88, padding: "6px 8px", border: "1px solid var(--line)", borderRadius: 8 }}
-                          />
-                          <button type="button" className="primary-btn" style={{ minHeight: 34, padding: "6px 12px" }} onClick={() => { onSetStock(m.id, editVal); setEditId(null); }}>Simpan</button>
-                          <button type="button" className="pill" style={{ minHeight: 34, padding: "6px 10px" }} onClick={() => setEditId(null)}>Batal</button>
-                        </span>
-                      ) : !canAdjust ? (
+                      {!canAdjust ? (
                         <b>{fmtQty(m.stock)} {m.unit}</b>
                       ) : (
-                        <button type="button" className="text-btn" style={{ fontWeight: 700 }} title="Klik untuk koreksi stok" onClick={() => { setEditId(m.id); setEditVal(m.stock); }}>
-                          {fmtQty(m.stock)} {m.unit} ✎
+                        <button type="button" className="text-btn" style={{ fontWeight: 700 }} title="Klik untuk koreksi stok" onClick={() => openOpname(m)}>
+                          {fmtQty(m.stock)} {m.unit}
                         </button>
                       )}
                     </td>
@@ -179,6 +206,91 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
           </table>
         </div>
       </div>
+
+      {opnameOpen && canAdjust && (
+        <StepModal
+          title="Koreksi Stok Bahan Baku (Opname)"
+          desc="Sesuaikan jumlah stok sistem dengan hasil hitung fisik di gudang."
+          icon="box"
+          submitLabel="Simpan & Update Stok"
+          onSubmit={() => {
+            if (selectedMat && opnameValid) {
+              onSetStock(selectedMat.id, newNum);
+              setOpnameOpen(false);
+              setUpdatedBanner(`Stok ${selectedMat.name} diperbarui menjadi ${fmtQty(newNum)} ${selectedMat.unit}.`);
+            }
+          }}
+          onClose={() => setOpnameOpen(false)}
+          steps={[
+            {
+              title: "Pilih Bahan",
+              subtitle: "Pilih bahan baku yang ingin disesuaikan stoknya.",
+              valid: Boolean(selectedMat),
+              content: (
+                <>
+                  <div>
+                    <label>Bahan Baku</label>
+                    <select
+                      value={opnameMatId}
+                      onChange={(e) => {
+                        const next = materials.find((x) => x.id === e.target.value);
+                        setOpnameMatId(e.target.value);
+                        if (next) setOpnameVal(String(next.stock));
+                      }}
+                    >
+                      {materials.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name} — stok saat ini {fmtQty(m.stock)} {m.unit}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {selectedMat && (
+                    <div className="formula" style={{ marginTop: 0 }}>
+                      Stok sistem saat ini: <b>{fmtQty(selectedMat.stock)} {selectedMat.unit}</b> • Stok minimum: <b>{fmtQty(selectedMat.minStock || 0)} {selectedMat.unit}</b>.
+                    </div>
+                  )}
+                </>
+              ),
+            },
+            {
+              title: "Stok Fisik Baru",
+              subtitle: `Masukkan jumlah stok nyata ${selectedMat ? selectedMat.name : ""} hasil pengecekan di gudang.`,
+              valid: opnameValid,
+              invalidMsg: "Masukkan jumlah stok minimal 0.",
+              content: (
+                <div>
+                  <label>Stok Baru ({selectedMat ? selectedMat.unit : "unit"})</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={opnameVal}
+                    onChange={(e) => setOpnameVal(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+              ),
+            },
+            {
+              title: "Pratinjau Selisih",
+              subtitle: "Periksa selisih penyesuaian sebelum memperbarui data di layar.",
+              valid: opnameValid,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Bahan Baku</span><b>{selectedMat ? selectedMat.name : "-"}</b></div>
+                  <div className="confirm-detail-row"><span>Stok Sebelumnya</span><b>{selectedMat ? `${fmtQty(selectedMat.stock)} ${selectedMat.unit}` : "-"}</b></div>
+                  <div className="confirm-detail-row"><span>Stok Baru</span><b>{selectedMat ? `${fmtQty(newNum)} ${selectedMat.unit}` : "-"}</b></div>
+                  <div className="confirm-detail-row">
+                    <span>Selisih Opname</span>
+                    <b style={{ color: delta < 0 ? "var(--red)" : delta > 0 ? "var(--green-text)" : "var(--ink)" }}>
+                      {delta > 0 ? `Tambah ${fmtQty(delta)}` : delta < 0 ? `Kurang ${fmtQty(Math.abs(delta))}` : "Tetap (0)"} {selectedMat ? selectedMat.unit : ""}
+                    </b>
+                  </div>
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
     </>
   );
 }

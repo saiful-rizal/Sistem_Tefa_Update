@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import StepModal from "../components/StepModal.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function PengajuanModule({
@@ -18,28 +19,54 @@ export default function PengajuanModule({
   canValidateDelete = false,
   pendingDeleteKeys = {},
   onRequestDelete,
+  inputSignal = 0,
 }) {
   const [openAdd, setOpenAdd] = useState(false);
+  const [initialStep, setInitialStep] = useState(0);
   const [f, setF] = useState({ materialId: materials[0]?.id || "", qty: "", reason: "" });
   const [confirmModal, setConfirmModal] = useState(null);
-  const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", price: 0 };
+  const [updatedBanner, setUpdatedBanner] = useState(null);
+  const lastSignal = useRef(0);
+
+  const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", price: 0, stock: 0 };
   const st = { Menunggu: "warn", Disetujui: "ok", Diterima: "ok", Ditolak: "err" };
-  const submitAdd = (e) => {
-    e.preventDefault();
-    if (!f.materialId || !(Number(f.qty) > 0)) return;
-    setConfirmModal({ type: "create" });
-  };
   const count = (s) => requests.filter((r) => r.status === s).length;
   const kritis = materials.filter((m) => ["Kritis", "Habis"].includes((coverage[m.id] || {}).status));
 
   const quickFill = (m) => {
     const sug = coverage[m.id] && coverage[m.id].suggest7 > 0 ? Math.ceil(coverage[m.id].suggest7) : Math.max(1, (m.minStock || 5) - m.stock);
     setF({ materialId: m.id, qty: String(Math.max(1, sug)), reason: "Stok menipis / di bawah minimum" });
+    setInitialStep(1);
     setOpenAdd(true);
   };
 
+  const openBlank = () => {
+    setF({ materialId: materials[0]?.id || "", qty: "", reason: "" });
+    setInitialStep(0);
+    setOpenAdd(true);
+  };
+
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current && canCreate) {
+      lastSignal.current = inputSignal;
+      openBlank();
+    }
+  }, [inputSignal, canCreate]);
+
+  const curMat = mat(f.materialId);
+  const qtyNum = Number(f.qty);
+  const step1Valid = Boolean(f.materialId);
+  const step2Valid = Number.isFinite(qtyNum) && qtyNum > 0;
+
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
+
       <div className="module-grid four">
         {["Menunggu", "Disetujui", "Diterima", "Ditolak"].map((s) => (
           <div className="card metric-card" key={s}><div className="metric-label">{s}</div><div className="metric-value">{count(s)}</div><div className="metric-note">pengajuan</div></div>
@@ -49,42 +76,24 @@ export default function PengajuanModule({
       {kritis.length > 0 && canCreate && (
         <div className="card">
           <div className="module-card-title">
-            <div><h3>Bahan Kritis Siap Diajukan</h3><p>Klik untuk langsung mengisi formulir pengajuan dengan jumlah yang disarankan.</p></div>
+            <div><h3>Bahan Kritis Siap Diajukan</h3><p>Klik bahan untuk langsung membuka popup pengajuan dengan jumlah yang disarankan.</p></div>
           </div>
           <div className="preset-row">
             {kritis.map((m) => (
               <button type="button" key={m.id} className="pill" onClick={() => quickFill(m)}>
-                <Icon name="plus" size={13} /> {m.name} (sisa {fmtQty(m.stock)} {m.unit})
+                <Icon name="arrowR" size={13} /> {m.name} (sisa {fmtQty(m.stock)} {m.unit})
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="module-grid two">
-        <div className="card">
-          <div className="module-card-title"><div><h3>Ajukan Pembelian Bahan</h3><p>Pengajuan diperiksa Admin Utama sebelum belanja dilakukan.</p></div></div>
-          {canCreate && (
-            <button type="button" className="primary-btn" style={{ width: "100%", justifyContent: "center" }} onClick={() => { setF({ materialId: materials[0]?.id || "", qty: "", reason: "" }); setOpenAdd((v) => !v); }}>
-              <Icon name="plus" size={14} /> {openAdd ? "Tutup Form" : "Buat Pengajuan Baru"}
-            </button>
-          )}
-          {openAdd && (
-            <form className="gudang-form inline-entry-form" onSubmit={submitAdd}>
-              <div><label>Pilih Bahan</label><select value={f.materialId} onChange={(e) => setF({ ...f, materialId: e.target.value })}>{materials.map((m) => <option key={m.id} value={m.id}>{m.name} — sisa {fmtQty(m.stock)} {m.unit}</option>)}</select></div>
-              <div><label>Jumlah ({mat(f.materialId).unit})</label><input type="number" min="0" step="0.1" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} placeholder="Contoh: 10" required /></div>
-              <div style={{ gridColumn: "1 / -1" }}><label>Alasan Pengajuan</label><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Contoh: stok tinggal untuk 2 hari" /></div>
-              <button type="submit" className="primary-btn" style={{ gridColumn: "1 / -1", width: "100%", justifyContent: "center" }}><Icon name="check" size={14} /> Kirim Pengajuan</button>
-            </form>
-          )}
-        </div>
-        <div className="card">
-          <div className="module-card-title"><div><h3>Alur Persetujuan</h3><p>Langkah pengajuan hingga barang masuk ke stok gudang.</p></div></div>
-          <div className="module-list">
-            {[["1. Tim Produksi mengajukan", "Status: Menunggu pemeriksaan"], ["2. Admin Utama menyetujui / menolak", "Status: Disetujui siap dibeli"], ["3. Tim Produksi mencatat barang datang", "Status: Diterima → stok gudang bertambah otomatis"]].map((x, i) => (
-              <div className="module-list-row" key={i}><div className="row-icon">{i + 1}</div><div className="row-main"><strong>{x[0]}</strong><span>{x[1]}</span></div></div>
-            ))}
-          </div>
+      <div className="card">
+        <div className="module-card-title"><div><h3>Alur Persetujuan</h3><p>Gunakan tombol <b>Buat Pengajuan</b> di pojok kanan atas untuk mengajukan pembelian bahan baku.</p></div></div>
+        <div className="module-list">
+          {[["1. Tim Produksi mengajukan", "Status: Menunggu pemeriksaan"], ["2. Admin Utama menyetujui / menolak", "Status: Disetujui siap dibeli"], ["3. Tim Produksi mencatat barang datang", "Status: Diterima → stok gudang bertambah otomatis"]].map((x, i) => (
+            <div className="module-list-row" key={i}><div className="row-icon">{i + 1}</div><div className="row-main"><strong>{x[0]}</strong><span>{x[1]}</span></div></div>
+          ))}
         </div>
       </div>
 
@@ -132,21 +141,67 @@ export default function PengajuanModule({
         </table></div>
       </div>
 
-      {confirmModal && confirmModal.type === "create" && (
-        <ConfirmModal
-          title="Kirim Pengajuan Pembelian?"
-          message="Pengajuan akan dikirim ke Admin Utama untuk diperiksa."
-          details={[
-            ["Bahan Baku", mat(f.materialId).name],
-            ["Jumlah", `${f.qty} ${mat(f.materialId).unit}`],
-            ["Alasan", f.reason || "-"],
-          ]}
-          confirmLabel="Ya, Kirim Pengajuan"
-          onConfirm={() => {
-            setConfirmModal(null);
-            if (onCreate(f)) { setF({ materialId: materials[0]?.id || "", qty: "", reason: "" }); setOpenAdd(false); }
+      {openAdd && (
+        <StepModal
+          title="Ajukan Pembelian Bahan Baku"
+          desc="Lengkapi 3 langkah untuk mengirim pengajuan pembelian ke Admin Utama."
+          icon="receipt"
+          initialStep={initialStep}
+          submitLabel="Kirim Pengajuan"
+          onSubmit={() => {
+            if (onCreate(f)) {
+              setUpdatedBanner(`Pengajuan pembelian ${fmtQty(qtyNum)} ${curMat.unit} ${curMat.name} berhasil dikirim.`);
+              setF({ materialId: materials[0]?.id || "", qty: "", reason: "" });
+              setOpenAdd(false);
+            }
           }}
-          onCancel={() => setConfirmModal(null)}
+          onClose={() => setOpenAdd(false)}
+          steps={[
+            {
+              title: "Pilih Bahan",
+              subtitle: "Pilih bahan baku yang perlu dibeli untuk operasional dapur.",
+              valid: step1Valid,
+              invalidMsg: "Pilih bahan baku terlebih dahulu.",
+              content: (
+                <>
+                  <div>
+                    <label>Pilih Bahan</label>
+                    <select value={f.materialId} onChange={(e) => setF({ ...f, materialId: e.target.value })}>
+                      {materials.map((m) => <option key={m.id} value={m.id}>{m.name} — sisa {fmtQty(m.stock)} {m.unit}</option>)}
+                    </select>
+                  </div>
+                  <div className="formula" style={{ marginTop: 0 }}>
+                    Stok <b>{curMat.name}</b> saat ini: <b>{fmtQty(curMat.stock || 0)} {curMat.unit}</b>.
+                  </div>
+                </>
+              ),
+            },
+            {
+              title: "Jumlah & Alasan",
+              subtitle: `Masukkan jumlah pembelian ${curMat.name} dan alasannya.`,
+              valid: step2Valid,
+              invalidMsg: "Isi jumlah pengajuan lebih dari nol.",
+              content: (
+                <>
+                  <div><label>Jumlah ({curMat.unit})</label><input type="number" min="0" step="0.1" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} placeholder="Contoh: 10" autoFocus /></div>
+                  <div><label>Alasan Pengajuan</label><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Contoh: stok tinggal untuk 2 hari" /></div>
+                </>
+              ),
+            },
+            {
+              title: "Pratinjau & Kirim",
+              subtitle: "Periksa rincian pengajuan sebelum dikirim ke daftar persetujuan.",
+              valid: step1Valid && step2Valid,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Bahan Baku</span><b>{curMat.name}</b></div>
+                  <div className="confirm-detail-row"><span>Jumlah Pengajuan</span><b>{f.qty || 0} {curMat.unit}</b></div>
+                  {canFinance && <div className="confirm-detail-row"><span>Estimasi Biaya</span><b>{rp((qtyNum || 0) * (curMat.price || 0))}</b></div>}
+                  <div className="confirm-detail-row"><span>Alasan</span><b>{f.reason || "-"}</b></div>
+                </div>
+              ),
+            },
+          ]}
         />
       )}
 
@@ -177,7 +232,7 @@ export default function PengajuanModule({
           message="Stok bahan baku di gudang akan bertambah otomatis sejumlah pengajuan ini."
           details={[
             ["Bahan", mat(confirmModal.item.materialId).name],
-            ["Jumlah Masuk", `+ ${fmtQty(confirmModal.item.qty)} ${mat(confirmModal.item.materialId).unit}`],
+            ["Jumlah Masuk", `${fmtQty(confirmModal.item.qty)} ${mat(confirmModal.item.materialId).unit}`],
           ]}
           confirmLabel="Ya, Catat Diterima"
           onConfirm={() => {

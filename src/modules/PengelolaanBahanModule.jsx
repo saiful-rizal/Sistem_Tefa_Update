@@ -1,65 +1,67 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import { rp, fmtQty } from "../lib/format.js";
-import ModalForm from "../components/ModalForm.jsx";
+import StepModal from "../components/StepModal.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 
 const UNITS = ["kg", "gr", "liter", "ml", "pcs", "butir", "pak"];
 const EMPTY = { name: "", unit: "kg", price: "", stock: "", minStock: "", shelfDays: "" };
 
-export default function PengelolaanBahanModule({ materials, products, onAdd, onEdit, onDelete, canFinance = true }) {
+export default function PengelolaanBahanModule({ materials, products, onAdd, onEdit, onDelete, canFinance = true, inputSignal = 0 }) {
   const [f, setF] = useState(EMPTY);
   const [draft, setDraft] = useState({});
   const [q, setQ] = useState("");
   const [openAdd, setOpenAdd] = useState(false);
-  const [openEdit, setOpenEdit] = useState(false);
   const [editId, setEditId] = useState(null);
-  const [confirmModal, setConfirmModal] = useState(null);
+  const [deleteItem, setDeleteItem] = useState(null);
+  const [updatedBanner, setUpdatedBanner] = useState(null);
+  const lastSignal = useRef(0);
+
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current) {
+      lastSignal.current = inputSignal;
+      setF(EMPTY);
+      setOpenAdd(true);
+    }
+  }, [inputSignal]);
+
   const usedBy = (id) => products.filter((p) => (p.bom[id] || 0) > 0).map((p) => p.name);
   const list = materials.filter((m) => !q || (m.name + m.id).toLowerCase().includes(q.toLowerCase()));
   const low = materials.filter((m) => m.stock < (m.minStock || 0)).length;
   const value = materials.reduce((s, m) => s + m.stock * (m.price || 0), 0);
 
-  const submitAdd = (e) => { e.preventDefault(); if (!f.name.trim()) return; setConfirmModal({ type: "add" }); };
-  const startEdit = (m) => { setEditId(m.id); setDraft({ name: m.name, unit: m.unit, price: m.price, minStock: m.minStock, shelfDays: m.shelfDays }); setOpenEdit(true); };
-  const saveEdit = () => { setConfirmModal({ type: "edit" }); };
+  const startEdit = (m) => {
+    setEditId(m.id);
+    setDraft({ name: m.name, unit: m.unit, price: m.price, minStock: m.minStock, shelfDays: m.shelfDays });
+  };
   const d = (k) => (e) => setDraft((x) => ({ ...x, [k]: e.target.value }));
   const u = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
+  const addStep1Valid = f.name.trim().length > 0 && Boolean(f.unit);
+  const addStep2Valid = f.price !== "" && Number(f.price) >= 0;
+
+  const editStep1Valid = String(draft.name || "").trim().length > 0 && Boolean(draft.unit);
+  const editStep2Valid = draft.price !== "" && Number(draft.price) >= 0;
+
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
+
       <div className="module-grid four">
         <div className="card metric-card"><div className="metric-label">Jenis bahan baku</div><div className="metric-value">{materials.length}</div><div className="metric-note">terdaftar di sistem</div></div>
         <div className="card metric-card"><div className="metric-label">Di bawah stok minimum</div><div className="metric-value" style={low ? { color: "var(--red)" } : null}>{low}</div><div className="metric-note">perlu restock</div></div>
-        <div className="card metric-card"><div className="metric-label">Nilai persediaan</div><div className="metric-value">{canFinance ? rp(value) : "—"}</div><div className="metric-note">stok × harga satuan</div></div>
+        <div className="card metric-card"><div className="metric-label">Nilai persediaan</div><div className="metric-value">{canFinance ? rp(value) : "Terkunci"}</div><div className="metric-note">stok × harga satuan</div></div>
         <div className="card metric-card"><div className="metric-label">Dipakai di resep</div><div className="metric-value">{materials.filter((m) => usedBy(m.id).length).length}</div><div className="metric-note">bahan terhubung ke produk</div></div>
       </div>
 
       <div className="card">
         <div className="module-card-title">
-          <div><h3>Tambah bahan baku</h3><p>Setelah ditambah, bahan langsung muncul di daftar dan dapat dipakai pada resep.</p></div>
-          <button type="button" className="primary-btn" onClick={() => { setF(EMPTY); setOpenAdd((v) => !v); }}>
-            <Icon name="plus" size={14} /> {openAdd ? "Tutup Form" : "Tambah Bahan"}
-          </button>
-        </div>
-        {openAdd && (
-          <form className="gudang-form inline-entry-form" onSubmit={submitAdd}>
-            <div className="inline-entry-grid">
-              <div><label>Nama bahan</label><input value={f.name} onChange={u("name")} placeholder="Contoh Susu Bubuk" required /></div>
-              <div><label>Satuan</label><select value={f.unit} onChange={u("unit")}>{UNITS.map((x) => <option key={x}>{x}</option>)}</select></div>
-              <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={f.price} onChange={u("price")} required /></div>
-              <div><label>Stok awal</label><input type="number" min="0" step="0.1" value={f.stock} onChange={u("stock")} placeholder="0" /></div>
-              <div><label>Stok minimum</label><input type="number" min="0" step="0.1" value={f.minStock} onChange={u("minStock")} placeholder="0" /></div>
-              <div><label>Masa simpan (hari)</label><input type="number" min="1" value={f.shelfDays} onChange={u("shelfDays")} placeholder="90" /></div>
-            </div>
-            <button className="primary-btn" type="submit"><Icon name="check" size={14} /> Simpan Bahan</button>
-          </form>
-        )}
-      </div>
-
-      <div className="card">
-        <div className="module-card-title">
-          <div><h3>Daftar bahan baku</h3><p>Ubah data bahan atau hapus bahan yang tidak lagi dipakai.</p></div>
+          <div><h3>Daftar bahan baku</h3><p>Gunakan tombol <b>Tambah Bahan</b> di pojok kanan atas untuk menambah bahan baru.</p></div>
           <div className="search" style={{ width: 220 }}><Icon name="search" size={14} /><input placeholder="Cari bahan" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         </div>
         <div className="data-table-wrap"><table className="data-table">
@@ -73,90 +75,158 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
                   <td>{m.id}</td>
                   <td><b>{m.name}</b></td>
                   <td>{m.unit}</td>
-                  <td>{canFinance ? rp(m.price) : "—"}</td>
+                  <td>{canFinance ? rp(m.price) : "Terkunci"}</td>
                   <td style={m.stock < (m.minStock || 0) ? { color: "var(--red)", fontWeight: 700 } : null}>{fmtQty(m.stock)} {m.unit}</td>
                   <td>{fmtQty(m.minStock || 0)}</td>
-                  <td>{(m.shelfDays || "—") + " hari"}</td>
+                  <td>{(m.shelfDays || "0") + " hari"}</td>
                   <td>{used.length ? used.join(", ") : <span style={{ color: "var(--faint)" }}>belum dipakai</span>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <button type="button" className="icon-act" onClick={() => startEdit(m)}><Icon name="edit" size={13} /> Ubah</button>{" "}
-                    <button type="button" className="icon-act danger" onClick={() => setConfirmModal({ type: "delete", item: m })}><Icon name="trash" size={13} /> Hapus</button>
+                    <button type="button" className="icon-act danger" onClick={() => setDeleteItem(m)}><Icon name="trash" size={13} /> Hapus</button>
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table></div>
-        {editId && (
-          <ModalForm title="Ubah Bahan Baku" desc="Perbarui data bahan baku yang dipilih." onClose={() => { setEditId(null); setOpenEdit(false); }} icon="edit">
-            <form className="gudang-form" onSubmit={(e) => { e.preventDefault(); saveEdit(); }}>
-              <div><label>Nama bahan</label><input value={draft.name || ""} onChange={d("name")} required /></div>
-              <div><label>Satuan</label><select value={draft.unit || "kg"} onChange={d("unit")}>{UNITS.map((x) => <option key={x}>{x}</option>)}</select></div>
-              <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={draft.price || ""} onChange={d("price")} required /></div>
-              <div><label>Stok minimum</label><input type="number" min="0" step="0.1" value={draft.minStock || ""} onChange={d("minStock")} placeholder="0" /></div>
-              <div><label>Masa simpan (hari)</label><input type="number" min="1" value={draft.shelfDays || ""} onChange={d("shelfDays")} placeholder="90" /></div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="pill" onClick={() => { setEditId(null); setOpenEdit(false); }}>Batal</button>
-                <button className="primary-btn" style={{ flex: 1, justifyContent: "center" }}><Icon name="check" size={14} /> Simpan Perubahan</button>
-              </div>
-            </form>
-          </ModalForm>
-        )}
-        <div className="formula">Stok tidak diubah di sini. Tambah stok lewat <b>Barang Masuk</b>, kurangi lewat <b>Distribusi Bahan</b>, koreksi lewat <b>Stok Bahan Baku</b>. Bahan yang masih dipakai di resep tidak bisa dihapus.</div>
+        <div className="formula">Stok harian tidak diubah di sini. Tambah stok lewat <b>Barang Masuk</b>, kurangi lewat <b>Distribusi Bahan</b>, koreksi lewat <b>Stok Bahan Baku</b>. Bahan yang masih dipakai di resep tidak bisa dihapus.</div>
       </div>
 
-      {confirmModal && confirmModal.type === "add" && (
-        <ConfirmModal
-          title="Konfirmasi Tambah Bahan Baku"
-          message="Pastikan nama, satuan, dan harga bahan baku baru sudah benar."
-          details={[
-            ["Nama Bahan", f.name],
-            ["Satuan", f.unit],
-            ["Harga", rp(Number(f.price) || 0)],
-            ["Stok Awal", `${f.stock || 0} ${f.unit}`],
-          ]}
-          confirmLabel="Ya, Simpan Bahan"
-          onConfirm={() => {
-            setConfirmModal(null);
-            if (onAdd(f)) { setF(EMPTY); setOpenAdd(false); }
+      {openAdd && (
+        <StepModal
+          title="Tambah Bahan Baku Baru"
+          desc="Bahan yang ditambahkan langsung muncul di tabel dan bisa dipakai di resep."
+          icon="plus"
+          submitLabel="Simpan Bahan ke Daftar"
+          onSubmit={() => {
+            if (onAdd(f)) {
+              setUpdatedBanner(`Bahan ${f.name.trim()} ditambahkan ke daftar bahan baku.`);
+              setF(EMPTY);
+              setOpenAdd(false);
+            }
           }}
-          onCancel={() => setConfirmModal(null)}
+          onClose={() => setOpenAdd(false)}
+          steps={[
+            {
+              title: "Identitas Bahan",
+              subtitle: "Masukkan nama bahan baku dan satuan pengukurannya.",
+              valid: addStep1Valid,
+              invalidMsg: "Isi nama bahan baku terlebih dahulu.",
+              content: (
+                <div className="g-row2">
+                  <div><label>Nama bahan</label><input value={f.name} onChange={u("name")} placeholder="Contoh: Susu Bubuk" autoFocus /></div>
+                  <div><label>Satuan</label><select value={f.unit} onChange={u("unit")}>{UNITS.map((x) => <option key={x}>{x}</option>)}</select></div>
+                </div>
+              ),
+            },
+            {
+              title: "Harga & Batas Stok",
+              subtitle: "Tentukan harga per satuan, stok awal, stok minimum, dan masa simpan.",
+              valid: addStep2Valid,
+              invalidMsg: "Isi harga per satuan (minimal Rp 0).",
+              content: (
+                <div className="inline-entry-grid" style={{ marginBottom: 0 }}>
+                  <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={f.price} onChange={u("price")} placeholder="Contoh: 45000" /></div>
+                  <div><label>Stok awal ({f.unit})</label><input type="number" min="0" step="0.1" value={f.stock} onChange={u("stock")} placeholder="0" /></div>
+                  <div><label>Stok minimum ({f.unit})</label><input type="number" min="0" step="0.1" value={f.minStock} onChange={u("minStock")} placeholder="0" /></div>
+                  <div><label>Masa simpan (hari)</label><input type="number" min="1" value={f.shelfDays} onChange={u("shelfDays")} placeholder="90" /></div>
+                </div>
+              ),
+            },
+            {
+              title: "Ringkasan & Simpan",
+              subtitle: "Periksa kembali data bahan baku sebelum ditambahkan ke tabel.",
+              valid: addStep1Valid && addStep2Valid,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Nama Bahan</span><b>{f.name || "-"}</b></div>
+                  <div className="confirm-detail-row"><span>Satuan</span><b>{f.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Harga Satuan</span><b>{rp(Number(f.price) || 0)} / {f.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Stok Awal</span><b>{f.stock || 0} {f.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Stok Minimum</span><b>{f.minStock || 0} {f.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Masa Simpan</span><b>{f.shelfDays || 90} hari</b></div>
+                </div>
+              ),
+            },
+          ]}
         />
       )}
-      {confirmModal && confirmModal.type === "edit" && (
-        <ConfirmModal
-          title="Simpan Perubahan Bahan?"
-          message="Data bahan baku akan diperbarui."
-          details={[
-            ["Nama Bahan", draft.name],
-            ["Satuan", draft.unit],
-            ["Harga", rp(Number(draft.price) || 0)],
-          ]}
-          confirmLabel="Ya, Perbarui"
-          onConfirm={() => {
-            setConfirmModal(null);
-            if (onEdit(editId, draft)) { setEditId(null); setOpenEdit(false); }
+
+      {editId && (
+        <StepModal
+          title="Ubah Data Bahan Baku"
+          desc="Perbarui informasi bahan baku dalam 3 langkah."
+          icon="edit"
+          submitLabel="Simpan Perubahan"
+          onSubmit={() => {
+            if (onEdit(editId, draft)) {
+              setUpdatedBanner(`Data bahan ${draft.name} berhasil diperbarui.`);
+              setEditId(null);
+            }
           }}
-          onCancel={() => setConfirmModal(null)}
+          onClose={() => setEditId(null)}
+          steps={[
+            {
+              title: "Identitas Bahan",
+              subtitle: "Perbarui nama bahan dan satuannya.",
+              valid: editStep1Valid,
+              invalidMsg: "Nama bahan tidak boleh kosong.",
+              content: (
+                <div className="g-row2">
+                  <div><label>Nama bahan</label><input value={draft.name || ""} onChange={d("name")} autoFocus /></div>
+                  <div><label>Satuan</label><select value={draft.unit || "kg"} onChange={d("unit")}>{UNITS.map((x) => <option key={x}>{x}</option>)}</select></div>
+                </div>
+              ),
+            },
+            {
+              title: "Harga & Stok Min.",
+              subtitle: "Atur harga satuan, batas stok minimum, dan masa simpan.",
+              valid: editStep2Valid,
+              invalidMsg: "Isi harga per satuan dengan benar.",
+              content: (
+                <div className="plan-row3">
+                  <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={draft.price ?? ""} onChange={d("price")} /></div>
+                  <div><label>Stok minimum</label><input type="number" min="0" step="0.1" value={draft.minStock ?? ""} onChange={d("minStock")} placeholder="0" /></div>
+                  <div><label>Masa simpan (hari)</label><input type="number" min="1" value={draft.shelfDays ?? ""} onChange={d("shelfDays")} placeholder="90" /></div>
+                </div>
+              ),
+            },
+            {
+              title: "Konfirmasi Ubah",
+              subtitle: "Tinjau perubahan sebelum diterapkan ke daftar bahan.",
+              valid: editStep1Valid && editStep2Valid,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Kode Bahan</span><b>{editId}</b></div>
+                  <div className="confirm-detail-row"><span>Nama Bahan</span><b>{draft.name}</b></div>
+                  <div className="confirm-detail-row"><span>Satuan</span><b>{draft.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Harga Satuan</span><b>{rp(Number(draft.price) || 0)}</b></div>
+                  <div className="confirm-detail-row"><span>Stok Minimum</span><b>{draft.minStock || 0} {draft.unit}</b></div>
+                  <div className="confirm-detail-row"><span>Masa Simpan</span><b>{draft.shelfDays || 0} hari</b></div>
+                </div>
+              ),
+            },
+          ]}
         />
       )}
-      {confirmModal && confirmModal.type === "delete" && (
+
+      {deleteItem && (
         <ConfirmModal
-          title={`Hapus Bahan ${confirmModal.item.name}?`}
+          title={`Hapus Bahan ${deleteItem.name}?`}
           message="Bahan yang dihapus akan hilang dari daftar bahan baku."
           details={[
-            ["Kode", confirmModal.item.id],
-            ["Sisa Stok", `${fmtQty(confirmModal.item.stock)} ${confirmModal.item.unit}`],
+            ["Kode", deleteItem.id],
+            ["Sisa Stok", `${fmtQty(deleteItem.stock)} ${deleteItem.unit}`],
           ]}
           tone="danger"
           icon="trash"
           confirmLabel="Ya, Hapus Bahan"
           onConfirm={() => {
-            const id = confirmModal.item.id;
-            setConfirmModal(null);
+            const id = deleteItem.id;
+            setDeleteItem(null);
             onDelete(id);
           }}
-          onCancel={() => setConfirmModal(null)}
+          onCancel={() => setDeleteItem(null)}
         />
       )}
     </>

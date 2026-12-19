@@ -1,13 +1,14 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import AlurKerja from "../components/AlurKerja.jsx";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import StepModal from "../components/StepModal.jsx";
 import ChartCard from "../components/ChartCard.jsx";
 import DashboardTrendChart from "../components/DashboardTrendChart.jsx";
 import OrdersCard from "../components/OrdersCard.jsx";
 import QuickAdd from "../components/QuickAdd.jsx";
-import { rp, fmtQty } from "../lib/format.js";
-import { stockStatusClass } from "../lib/solver.js";
+import { rp, fmtQty, fmtJam, fmtJamKerja } from "../lib/format.js";
+import { solveMILP, stockStatusClass } from "../lib/optimasi-lp.js";
 import { can } from "../lib/roles.js";
 import { localYmd } from "../lib/stokjadi.js";
 
@@ -23,6 +24,8 @@ const statusOf = (c) =>
 export default function Dashboard({
   params,
   set,
+  setParam,
+  notify,
   reset,
   goParams,
   goGudang,
@@ -63,7 +66,32 @@ export default function Dashboard({
   onRequestDelete,
 }) {
   const [confirmReset, setConfirmReset] = useState(false);
-  // ---------- Dashboard Kasir: cepat, jelas, fokus penjualan ----------
+  const [paramModalOpen, setParamModalOpen] = useState(false);
+  const [draftParams, setDraftParams] = useState(() => ({ ...params }));
+  const [paramUpdated, setParamUpdated] = useState(false);
+
+  const openParamPopup = () => {
+    setDraftParams({ ...params });
+    setParamModalOpen(true);
+  };
+
+  const previewRes = useMemo(() => {
+    if (!paramModalOpen || !products.length) return res;
+    return solveMILP({ ...params, ...draftParams }, materials, products);
+  }, [paramModalOpen, draftParams, params, materials, products, res]);
+
+  const applyParamPopup = () => {
+    const keys = ["modal", "ovenJam", "mixerJam", "sdmJam", "orderMin"];
+    if (setParam) {
+      keys.forEach((k) => setParam(k, Number(draftParams[k]) || 0));
+    } else if (set) {
+      keys.forEach((k) => set(k)({ target: { value: Number(draftParams[k]) || 0 } }));
+    }
+    setParamModalOpen(false);
+    setParamUpdated(true);
+    if (notify) notify("Parameter simulasi diterapkan. Hasil rekomendasi di layar diperbarui.");
+  };
+
   if (kasirView) {
     const today = localYmd();
     const todayTrx = trx.filter((t) => t.date === today);
@@ -257,7 +285,6 @@ export default function Dashboard({
     );
   }
 
-  // ---------- Dashboard Admin Utama: kontrol modal, rencana, persetujuan, & hasil ----------
   const pendingReq = requests.filter((r) => r.status === "Menunggu").length;
   const isPlanApproved = approved && approved.status === "approved";
   const today = localYmd();
@@ -277,6 +304,11 @@ export default function Dashboard({
           <div className="sub">Pantau modal, setujui rencana produksi & belanja bahan, serta awasi kondisi stok dan penjualan toko.</div>
         </div>
         <div className="head-actions">
+          {canManageSettings && (
+            <button type="button" className="primary-btn" onClick={openParamPopup}>
+              <Icon name="arrowR" size={14} /> Input Parameter
+            </button>
+          )}
           <QuickAdd materials={materials} onAddLog={onAddLog} onAddOrder={onAddOrder} preset="semua" />
           {canResetData && (
             <button type="button" className="pill" onClick={() => setConfirmReset(true)} title="Kembalikan data contoh ke kondisi awal">
@@ -345,7 +377,7 @@ export default function Dashboard({
               <div className="stat-val">{rp(res.profit)}<span className="badge">{deltaStr}</span></div>
               <div className="stat-foot"><span>Lihat rincian simulasi</span><span className="foot-arrow"><Icon name="arrowR" size={13} /></span></div>
             </button>
-            <button type="button" className="card stat stat-clickable" onClick={goParams}>
+            <button type="button" className="card stat stat-clickable" onClick={canManageSettings ? openParamPopup : goParams}>
               <div className="stat-top">
                 <div className="stat-ico"><Icon name="wallet" size={19} /></div>
                 <div>
@@ -501,18 +533,23 @@ export default function Dashboard({
           <div className="card-head">
             <div>
               <h3>Simulasi Parameter Harian</h3>
-              <div className="sub">{canManageSettings ? "Geser slider untuk mencoba perubahan modal, kapasitas alat, atau pesanan khusus secara langsung." : "Parameter dikelola oleh Admin Utama."}</div>
+              <div className="sub">{canManageSettings ? "Gunakan tombol Input Parameter di pojok kanan atas untuk mengubah modal, kapasitas alat, atau pesanan khusus." : "Parameter dikelola oleh Admin Utama."}</div>
             </div>
-            <div className="right"><span className="chip-status ok"><span className="dot"></span>Live</span></div>
+            <div className="right">
+              <span className="chip-status ok"><span className="dot"></span>Live</span>
+            </div>
           </div>
-          <div className="sliders">
-            {SLIDERS.map((s, i) => (
-              <div className="srow" key={s.k} style={i === SLIDERS.length - 1 ? { gridColumn: "1 / -1" } : null}>
-                <div className="srow-top"><label>{s.label}</label><span className="sval">{s.fmt(params[s.k])}</span></div>
-                <input
-                  type="range" min={s.min} max={s.max} step={s.step} value={params[s.k]} onChange={set(s.k)} disabled={!canManageSettings}
-                  style={{ "--fill": ((params[s.k] - s.min) / (s.max - s.min)) * 100 + "%" }}
-                />
+          {paramUpdated && (
+            <div className="result-flash" style={{ marginBottom: 14 }}>
+              <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />Hasil simulasi di layar telah diperbarui ({res.status} • Laba {rp(res.profit)}).</span>
+              <button type="button" className="text-btn" onClick={() => setParamUpdated(false)}>Tutup</button>
+            </div>
+          )}
+          <div className="popup-summary-grid">
+            {SLIDERS.map((s) => (
+              <div className="popup-summary-item" key={s.k}>
+                <span>{s.label}</span>
+                <strong>{s.fmt(params[s.k])}</strong>
               </div>
             ))}
           </div>
@@ -578,6 +615,123 @@ export default function Dashboard({
         pendingDeleteKeys={pendingDeleteKeys}
         onRequestDelete={onRequestDelete}
       />
+
+      {paramModalOpen && (
+        <StepModal
+          title="Simulasi Parameter Harian"
+          desc="Ubah modal, kapasitas, dan pesanan khusus, lalu tampilkan hasilnya di layar."
+          icon="sliders"
+          submitLabel="Terapkan & Tampilkan Hasil"
+          onSubmit={applyParamPopup}
+          onClose={() => setParamModalOpen(false)}
+          steps={[
+            {
+              title: "Modal & Pesanan",
+              subtitle: "Tentukan batas modal harian bahan baku dan target pesanan khusus Roti Manis.",
+              valid: Number(draftParams.modal) >= 0 && Number(draftParams.orderMin) >= 0,
+              invalidMsg: "Modal dan pesanan minimum tidak boleh negatif.",
+              content: (
+                <>
+                  <div>
+                    <label>Modal Bahan Baku Harian (Rp)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="50000"
+                      value={draftParams.modal ?? 0}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, modal: Number(e.target.value) }))}
+                    />
+                    <input
+                      type="range"
+                      min="250000"
+                      max="2000000"
+                      step="50000"
+                      value={Math.min(2000000, Math.max(250000, Number(draftParams.modal) || 0))}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, modal: Number(e.target.value) }))}
+                      style={{ marginTop: 6 }}
+                    />
+                  </div>
+                  <div>
+                    <label>Pesanan Khusus Roti Manis Minimum (unit)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="5"
+                      value={draftParams.orderMin ?? 0}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, orderMin: Number(e.target.value) }))}
+                    />
+                  </div>
+                </>
+              ),
+            },
+            {
+              title: "Kapasitas Alat & SDM",
+              subtitle: "Atur jam kerja maksimal oven, mixer, dan tenaga kerja per hari.",
+              valid: Number(draftParams.ovenJam) > 0 && Number(draftParams.mixerJam) > 0 && Number(draftParams.sdmJam) > 0,
+              invalidMsg: "Kapasitas oven, mixer, dan SDM harus lebih dari nol.",
+              content: (
+                <div className="plan-row3">
+                  <div>
+                    <label>Oven (jam/hari)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      step="0.5"
+                      value={draftParams.ovenJam ?? 8}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, ovenJam: Number(e.target.value) }))}
+                    />
+                    <small style={{ color: "var(--muted)", display: "block", marginTop: 4 }}>{fmtJam(draftParams.ovenJam || 0)}</small>
+                  </div>
+                  <div>
+                    <label>Mixer (jam/hari)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      step="0.5"
+                      value={draftParams.mixerJam ?? 4}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, mixerJam: Number(e.target.value) }))}
+                    />
+                    <small style={{ color: "var(--muted)", display: "block", marginTop: 4 }}>{fmtJam(draftParams.mixerJam || 0)}</small>
+                  </div>
+                  <div>
+                    <label>SDM (jam kerja/hari)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="48"
+                      step="1"
+                      value={draftParams.sdmJam ?? 16}
+                      onChange={(e) => setDraftParams((d) => ({ ...d, sdmJam: Number(e.target.value) }))}
+                    />
+                    <small style={{ color: "var(--muted)", display: "block", marginTop: 4 }}>{fmtJamKerja(draftParams.sdmJam || 0)}</small>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              title: "Pratinjau Hasil",
+              subtitle: "Berikut hasil perhitungan sistem berdasarkan input Anda. Klik Terapkan untuk menampilkan di layar.",
+              valid: true,
+              content: (
+                <div className="step-preview-box">
+                  <div className="confirm-details">
+                    <div className="confirm-detail-row"><span>Status Solver</span><b style={{ color: previewRes.status === "Optimal" ? "var(--green-text)" : "var(--red)" }}>{previewRes.status}</b></div>
+                    <div className="confirm-detail-row"><span>Estimasi Laba Harian</span><b>{rp(previewRes.profit)}</b></div>
+                    <div className="confirm-detail-row"><span>Estimasi Pendapatan</span><b>{rp(previewRes.revenue)}</b></div>
+                    <div className="confirm-detail-row"><span>Total Produksi</span><b>{(previewRes.x || []).reduce((a, b) => a + b, 0).toLocaleString("id-ID")} unit</b></div>
+                    <div className="confirm-detail-row"><span>Kendala Utama</span><b>{previewRes.bottleneck} ({previewRes.bottleneckPct}%)</b></div>
+                  </div>
+                  {previewRes.status !== "Optimal" && (
+                    <div className="infeasible" style={{ marginTop: 0 }}>{previewRes.reason}</div>
+                  )}
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
 
       {confirmReset && (
         <ConfirmModal

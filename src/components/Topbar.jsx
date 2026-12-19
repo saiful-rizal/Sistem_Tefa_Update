@@ -14,13 +14,13 @@ const PAGE_LABELS = {
   "Barang Masuk": "Catat Barang Masuk",
   "Distribusi Bahan": "Bahan Keluar (Dapur)",
   "Pengelolaan Bahan Baku": "Daftar & Harga Bahan",
-  "Riwayat Mutasi": "Riwayat Keluar-Masuk",
+  "Riwayat Mutasi": "Riwayat Keluar Masuk",
   "Rencana Produksi": "Perintah Kerja & Realisasi",
   "Proses Produksi": "Proses 8 Tahap Dapur",
   Penjadwalan: "Jadwal Mingguan",
   "Stok Barang Jadi": "Stok Roti Siap Jual",
   Pesanan: "Pesanan Pelanggan",
-  "Kasir POS": "Kasir POS",
+  "Kasir POS": "Kasir TEFA Bakery",
   "Riwayat Penjualan": "Riwayat Transaksi",
   Laporan: "Laporan Keuangan",
   "Laporan Produksi": "Laporan Produksi",
@@ -45,6 +45,7 @@ export default function Topbar({
   user,
   onLogout,
   onOpenMobileMenu,
+  apiStatus,
 }) {
   const pageLabel = PAGE_LABELS[page] || page;
   return (
@@ -59,6 +60,22 @@ export default function Topbar({
           <span>TEFA Bakery</span>
           <span className="sep">&rsaquo;</span>
           <b>{pageLabel}</b>
+          {apiStatus && (
+            <span
+              title={apiStatus === "connected" ? "Terhubung ke Backend REST API & MySQL" : apiStatus === "loading" ? "Menghubungkan ke Backend..." : "Backend/MySQL belum aktif (menggunakan cache lokal)"}
+              style={{
+                marginLeft: 10,
+                padding: "2px 8px",
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 600,
+                background: apiStatus === "connected" ? "#E7F6EE" : apiStatus === "loading" ? "#EAF1FE" : "#FEF3E2",
+                color: apiStatus === "connected" ? "#157347" : apiStatus === "loading" ? "#1D4ED8" : "#B45309",
+              }}
+            >
+              {apiStatus === "connected" ? "MySQL API" : apiStatus === "loading" ? "Memuat..." : "Mode Lokal"}
+            </span>
+          )}
         </div>
       </div>
 

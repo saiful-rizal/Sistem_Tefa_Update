@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import StepModal from "../components/StepModal.jsx";
 import { rp } from "../lib/format.js";
 
 const statusOf = (c) =>
@@ -12,35 +13,33 @@ const statusOf = (c) =>
         ? ["ok", "Siap jual"]
         : ["warn", "Stok kosong"];
 
-export default function StokJadiModule({ stokJadi, products, sales, waste, onSale, onDiscard, canFinance, roleId, go }) {
+export default function StokJadiModule({ stokJadi, products, sales, waste, onSale, onDiscard, canFinance, roleId, go, inputSignal = 0 }) {
   const isKasir = roleId === "kasir";
-  const [saleQty, setSaleQty] = useState({});
+  const [saleModalOpen, setSaleModalOpen] = useState(false);
+  const [saleProdId, setSaleProdId] = useState(products[0] ? products[0].id : "");
+  const [saleQty, setSaleQty] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [confirmSale, setConfirmSale] = useState(null);
+  const [updatedBanner, setUpdatedBanner] = useState(null);
+  const lastSignal = useRef(0);
+
   const list = products.map((p) => stokJadi[p.id]);
   const expiredTotal = list.reduce((s, c) => s + c.expiredQty, 0);
   const totalFresh = list.reduce((s, c) => s + c.fresh, 0);
   const all = list.flatMap((c) => c.items.map((i) => ({ ...i, product: c.product })));
-  const submitSale = (e, productId) => {
-    e.preventDefault();
-    const qty = Number(saleQty[productId]);
-    if (!(qty > 0)) return;
-    const p = products.find((x) => x.id === productId);
-    setConfirmSale({ productId, name: p ? p.name : productId, qty });
-  };
-  const doSale = () => {
-    if (!confirmSale) return;
-    const { productId, qty } = confirmSale;
-    setConfirmSale(null);
-    if (onSale({ productId, qty }) !== false) {
-      setSaleQty((current) => ({ ...current, [productId]: "" }));
-    }
-  };
   const wasteMonth = waste.filter((w) => w.date.slice(0, 7) === new Date().toISOString().slice(0, 7));
   const todaySales = sales.filter((s) => s.date === new Date().toISOString().slice(0, 10));
   const todaySold = todaySales.reduce((s, x) => s + x.qty, 0);
 
-  // ---------- Kasir view: ringkas, fokus penjualan & masa simpan ----------
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current && !isKasir && totalFresh > 0) {
+      lastSignal.current = inputSignal;
+      const fallbackProd = list.find((c) => c.fresh > 0)?.product.id || (products[0] ? products[0].id : "");
+      setSaleProdId(fallbackProd);
+      setSaleQty("");
+      setSaleModalOpen(true);
+    }
+  }, [inputSignal, isKasir, totalFresh]);
+
   if (isKasir) {
     return (
       <>
@@ -103,11 +102,31 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
     );
   }
 
-  // ---------- View Admin Utama & Admin Produksi ----------
+  const openSalePopup = (productId) => {
+    const fallbackProd = list.find((c) => c.fresh > 0)?.product.id || (products[0] ? products[0].id : "");
+    setSaleProdId(productId || fallbackProd);
+    setSaleQty("");
+    setSaleModalOpen(true);
+  };
+
+  const selectedCard = stokJadi[saleProdId];
+  const selectedProd = products.find((p) => p.id === saleProdId);
+  const availFresh = selectedCard ? selectedCard.fresh : 0;
+  const qtyNum = Math.floor(Number(saleQty) || 0);
+  const step1Valid = Boolean(selectedProd) && availFresh > 0;
+  const step2Valid = qtyNum > 0 && qtyNum <= availFresh;
+
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
+
       <div className="guide">
-        <b>Panduan cepat:</b> Halaman ini menampilkan sisa roti jadi yang siap jual, roti yang hampir kedaluwarsa, serta saran jumlah produksi berikutnya agar roti tidak terbuang.
+        <b>Panduan cepat:</b> Halaman ini menampilkan sisa roti jadi yang siap jual, roti yang hampir kedaluwarsa, serta saran jumlah produksi berikutnya agar roti tidak terbuang. Gunakan tombol <b>Catat Terjual</b> di pojok kanan atas untuk mencatat penjualan manual.
       </div>
 
       <div className="pcard-grid">
@@ -120,10 +139,6 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
               <div className="pcard-num">{c.fresh}<small> pcs siap jual</small></div>
               <div className="pcard-meta">Tahan {c.shelf} hari{c.soon > 0 ? ` • ${c.soon} pcs harus segera dijual` : ""}{c.expiredQty > 0 ? ` • ${c.expiredQty} pcs kedaluwarsa` : ""}</div>
               <div className="pcard-meta">Rata-rata terjual: <b>{c.avg.value != null ? Math.round(c.avg.value) : "-"} pcs/hari</b>{c.avg.value != null && !c.avg.real ? " (perkiraan awal)" : ""}</div>
-              <form className="gudang-form inline-sale-form" onSubmit={(e) => submitSale(e, c.product.id)}>
-                <div><label>Catat terjual manual (pcs)</label><input type="number" min="1" max={c.fresh} value={saleQty[c.product.id] || ""} onChange={(e) => setSaleQty((current) => ({ ...current, [c.product.id]: e.target.value }))} required disabled={c.fresh <= 0} placeholder="Jumlah pcs" /></div>
-                <button className="primary-btn" type="submit" style={{ width: "100%", justifyContent: "center" }} disabled={c.fresh <= 0}><Icon name="check" size={14} /> Catat Terjual</button>
-              </form>
               {rec ? (
                 <div className="pcard-rec">
                   Saran produksi {c.cycle.isToday ? "hari ini" : c.cycle.nextDay}: <b>{rec.rekom} pcs</b>
@@ -175,17 +190,76 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
         </table></div>
       </div>
 
-      {confirmSale && (
-        <ConfirmModal
-          title="Konfirmasi Catat Penjualan"
-          message="Stok roti siap jual akan dikurangi sejumlah berikut."
-          details={[
-            ["Produk", confirmSale.name],
-            ["Jumlah terjual", `${confirmSale.qty} pcs`],
+      {saleModalOpen && (
+        <StepModal
+          title="Catat Penjualan Roti Manual"
+          desc="Kurangi stok roti siap jual dan perbarui riwayat penjualan dalam 3 langkah."
+          icon="bread"
+          submitLabel="Simpan & Update Stok Jadi"
+          onSubmit={() => {
+            if (onSale({ productId: saleProdId, qty: qtyNum }) !== false) {
+              setUpdatedBanner(`Penjualan manual ${qtyNum} pcs ${selectedProd ? selectedProd.name : ""} berhasil dicatat.`);
+              setSaleModalOpen(false);
+            }
+          }}
+          onClose={() => setSaleModalOpen(false)}
+          steps={[
+            {
+              title: "Pilih Produk",
+              subtitle: "Pilih produk yang stok siap jualnya akan dicatat terjual.",
+              valid: step1Valid,
+              invalidMsg: "Stok siap jual untuk produk ini sedang kosong.",
+              content: (
+                <>
+                  <div>
+                    <label>Produk</label>
+                    <select value={saleProdId} onChange={(e) => setSaleProdId(e.target.value)}>
+                      {list.map((c) => (
+                        <option key={c.product.id} value={c.product.id}>
+                          {c.product.name} — siap jual {c.fresh} pcs
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="formula" style={{ marginTop: 0 }}>
+                    Stok siap jual tersedia: <b>{availFresh} pcs</b>.
+                  </div>
+                </>
+              ),
+            },
+            {
+              title: "Jumlah Terjual",
+              subtitle: `Masukkan jumlah ${selectedProd ? selectedProd.name : "roti"} yang terjual (maksimal ${availFresh} pcs).`,
+              valid: step2Valid,
+              invalidMsg: qtyNum <= 0 ? "Isi jumlah terjual lebih dari nol." : `Jumlah melebihi stok siap jual (${availFresh} pcs).`,
+              content: (
+                <div>
+                  <label>Jumlah Terjual (pcs)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={availFresh}
+                    value={saleQty}
+                    onChange={(e) => setSaleQty(e.target.value)}
+                    placeholder={`Maksimal ${availFresh} pcs`}
+                    autoFocus
+                  />
+                </div>
+              ),
+            },
+            {
+              title: "Pratinjau & Simpan",
+              subtitle: "Stok roti siap jual dan saran produksi di layar akan langsung diperbarui.",
+              valid: step1Valid && step2Valid,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Produk</span><b>{selectedProd ? selectedProd.name : "-"}</b></div>
+                  <div className="confirm-detail-row"><span>Jumlah Terjual</span><b>{qtyNum} pcs</b></div>
+                  <div className="confirm-detail-row"><span>Sisa Stok Siap Jual</span><b>{availFresh} → {Math.max(0, availFresh - qtyNum)} pcs</b></div>
+                </div>
+              ),
+            },
           ]}
-          confirmLabel="Ya, Catat Terjual"
-          onConfirm={doSale}
-          onCancel={() => setConfirmSale(null)}
         />
       )}
 

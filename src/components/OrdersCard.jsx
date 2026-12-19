@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Icon from "./Icon.jsx";
 import QuickAdd from "./QuickAdd.jsx";
 import ConfirmModal from "./ConfirmModal.jsx";
-import { ORDERS as ORDERS_DEFAULT } from "../lib/solver.js";
+import { ORDERS as ORDERS_DEFAULT } from "../lib/optimasi-lp.js";
 
 export default function OrdersCard({
   orders,

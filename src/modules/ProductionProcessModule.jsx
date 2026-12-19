@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import StepModal from "../components/StepModal.jsx";
 import Pipeline, { fmtClock } from "../components/Pipeline.jsx";
 import useNow from "../hooks/useNow.js";
 import { PRODUCTION_PROCESS } from "../lib/roles.js";
@@ -20,12 +21,15 @@ export default function ProductionProcessModule({
   canValidateDelete = false,
   pendingDeleteKeys = {},
   onRequestDelete,
+  inputSignal = 0,
 }) {
   const [pid, setPid] = useState(products[0] ? products[0].id : "");
   const [kg, setKg] = useState("");
-  const [confirmStart, setConfirmStart] = useState(false);
+  const [startModalOpen, setStartModalOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [updatedBanner, setUpdatedBanner] = useState(null);
+  const lastSignal = useRef(0);
 
   const active = runs.filter((r) => r.status === "jalan");
   const now = useNow(active.length > 0);
@@ -40,14 +44,25 @@ export default function ProductionProcessModule({
   const shortName = (n) => n.replace("Roti Kering ", "Kue Kering ");
   const presets = (cap.mode === "penuh" ? [10, 15, 20, 25] : [10, 12, 15]).filter((v) => v <= left);
 
-  const start = (e) => {
-    e.preventDefault();
-    if (!prod || !(kgNum > 0)) return;
-    setConfirmStart(true);
+  const openStartPopup = () => {
+    setPid(products[0] ? products[0].id : "");
+    setKg("");
+    setStartModalOpen(true);
   };
+
+  useEffect(() => {
+    if (inputSignal > 0 && inputSignal !== lastSignal.current && canTrack && left > 0) {
+      lastSignal.current = inputSignal;
+      openStartPopup();
+    }
+  }, [inputSignal, canTrack, left]);
+
   const doStart = () => {
-    setConfirmStart(false);
-    if (onStartRun({ productId: pid, kg: kgNum })) setKg("");
+    if (onStartRun({ productId: pid, kg: kgNum })) {
+      setUpdatedBanner(`Batch ${prod ? shortName(prod.name) : ""} ${kgNum} kg dimulai dan ditampilkan di alur 8 tahap.`);
+      setKg("");
+      setStartModalOpen(false);
+    }
   };
 
   const stageRows = runs
@@ -59,6 +74,13 @@ export default function ProductionProcessModule({
 
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
+
       <section className="card">
         <div className="module-card-title">
           <div>
@@ -75,7 +97,7 @@ export default function ProductionProcessModule({
         <div className="module-card-title">
           <div>
             <h3>Alur Produksi: {PRODUCTION_PROCESS.length} Tahap ({total} Menit)</h3>
-            <p>{active.length ? "Batch sedang berjalan. Tekan tombol hijau setiap kali satu tahap selesai." : "Belum ada batch yang berjalan. Mulai batch baru di bawah untuk menyalakan alur ini."}</p>
+            <p>{active.length ? "Batch sedang berjalan. Tekan tombol hijau setiap kali satu tahap selesai." : "Belum ada batch yang berjalan. Gunakan tombol Mulai Batch Baru di pojok kanan atas."}</p>
           </div>
         </div>
         {active.length === 0 && <Pipeline steps={PRODUCTION_PROCESS} />}
@@ -105,39 +127,6 @@ export default function ProductionProcessModule({
             </div>
           );
         })}
-      </section>
-
-      <section className="card">
-        <div className="module-card-title">
-          <div>
-            <h3>Mulai Batch Produksi Baru</h3>
-            <p>Bahan baku dikurangi otomatis dari gudang sesuai resep. Hasil jadi otomatis masuk ke Stok Roti Siap Jual setelah tahap Packing selesai.</p>
-          </div>
-        </div>
-        <form className="gudang-form start-form" onSubmit={start}>
-          <div>
-            <label>Pilih Produk</label>
-            <select value={pid} onChange={(e) => setPid(e.target.value)}>
-              {products.map((p) => <option key={p.id} value={p.id}>{shortName(p.name)} ({p.beratAdonan} g / pcs)</option>)}
-            </select>
-          </div>
-          <div>
-            <label>Berat adonan (kg) • batas {cap.min}–{cap.max} kg</label>
-            <input type="number" min="0" step="0.5" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder={`Maksimal ${left} kg`} required />
-          </div>
-          <button type="submit" className="primary-btn big" disabled={!canTrack || left <= 0}><Icon name="check" size={20} /> Mulai Penimbangan</button>
-        </form>
-        {presets.length > 0 && (
-          <div className="preset-row">
-            <span>Pilih cepat berat adonan:</span>
-            {presets.map((v) => (
-              <button type="button" key={v} className={"pill" + (Number(kg) === v ? " selected-pill" : "")} onClick={() => setKg(String(v))}>
-                {v} kg
-              </button>
-            ))}
-          </div>
-        )}
-        {unitsPreview > 0 && <div className="formula">Perkiraan hasil jadi: <b>±{unitsPreview} pcs</b> {prod ? shortName(prod.name) : ""}</div>}
       </section>
 
       <section className="card">
@@ -199,18 +188,86 @@ export default function ProductionProcessModule({
         </table></div>
       </section>
 
-      {confirmStart && prod && (
-        <ConfirmModal
-          title="Mulai Batch Produksi?"
-          message="Bahan baku di gudang akan dikurangi otomatis sesuai resep untuk penimbangan adonan."
-          details={[
-            ["Produk", shortName(prod.name)],
-            ["Berat Adonan", `${kgNum} kg`],
-            ["Perkiraan Hasil", `±${unitsPreview} pcs`],
+      {startModalOpen && (
+        <StepModal
+          title="Mulai Batch Produksi Baru"
+          desc="Bahan baku dikurangi otomatis sesuai resep setelah batch dimulai."
+          icon="target"
+          submitLabel="Mulai Penimbangan"
+          onSubmit={doStart}
+          onClose={() => setStartModalOpen(false)}
+          steps={[
+            {
+              title: "Pilih Produk",
+              subtitle: "Pilih produk yang akan diproduksi beserta informasi berat per potongnya.",
+              valid: Boolean(prod),
+              invalidMsg: "Pilih produk terlebih dahulu.",
+              content: (
+                <>
+                  <div>
+                    <label>Pilih Produk</label>
+                    <select value={pid} onChange={(e) => setPid(e.target.value)}>
+                      {products.map((p) => <option key={p.id} value={p.id}>{shortName(p.name)} ({p.beratAdonan} g / pcs)</option>)}
+                    </select>
+                  </div>
+                  <div className="formula" style={{ marginTop: 0 }}>
+                    Sisa kapasitas adonan hari ini: <b>{left} kg</b> (batas {cap.min}–{cap.max} kg).
+                  </div>
+                </>
+              ),
+            },
+            {
+              title: "Berat Adonan",
+              subtitle: `Masukkan berat adonan (kg) untuk ${prod ? shortName(prod.name) : "produk ini"}.`,
+              valid: kgNum > 0 && kgNum <= left + 1e-9,
+              invalidMsg: kgNum <= 0 ? "Isi berat adonan lebih dari nol." : `Melebihi sisa kapasitas hari ini (${left} kg).`,
+              content: (
+                <>
+                  <div>
+                    <label>Berat Adonan (kg) • Maksimal {left} kg</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      inputMode="decimal"
+                      value={kg}
+                      onChange={(e) => setKg(e.target.value)}
+                      placeholder={`Maksimal ${left} kg`}
+                      autoFocus
+                    />
+                  </div>
+                  {presets.length > 0 && (
+                    <div className="preset-row" style={{ marginTop: 0 }}>
+                      <span>Pilih cepat:</span>
+                      {presets.map((v) => (
+                        <button type="button" key={v} className={"pill" + (Number(kg) === v ? " selected-pill" : "")} onClick={() => setKg(String(v))}>
+                          {v} kg
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {unitsPreview > 0 && (
+                    <div className="formula" style={{ marginTop: 0 }}>
+                      Perkiraan hasil jadi: <b>±{unitsPreview} pcs</b> {prod ? shortName(prod.name) : ""}
+                    </div>
+                  )}
+                </>
+              ),
+            },
+            {
+              title: "Pratinjau & Mulai",
+              subtitle: "Bahan baku akan dikurangi otomatis saat batch dimulai.",
+              valid: Boolean(prod) && kgNum > 0 && kgNum <= left + 1e-9,
+              content: (
+                <div className="confirm-details">
+                  <div className="confirm-detail-row"><span>Produk</span><b>{prod ? shortName(prod.name) : "-"}</b></div>
+                  <div className="confirm-detail-row"><span>Berat Adonan</span><b>{kgNum} kg</b></div>
+                  <div className="confirm-detail-row"><span>Perkiraan Hasil Jadi</span><b>±{unitsPreview} pcs</b></div>
+                  <div className="confirm-detail-row"><span>Tahap Awal</span><b>1. {PRODUCTION_PROCESS[0]?.name || "Penimbangan"}</b></div>
+                </div>
+              ),
+            },
           ]}
-          confirmLabel="Ya, Mulai Penimbangan"
-          onConfirm={doStart}
-          onCancel={() => setConfirmStart(false)}
         />
       )}
 

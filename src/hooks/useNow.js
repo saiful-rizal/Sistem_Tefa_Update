@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 
-// Jam yang berdetak tiap detik, hanya jalan bila active = true.
 export default function useNow(active = true) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

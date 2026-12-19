@@ -4,7 +4,7 @@ import { PERMISSIONS, ROLES, USERS } from "../lib/roles.js";
 
 export default function HakAksesModule({ audit }) {
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
-  const tick = (v) => <span style={{ color: v ? "var(--green-text)" : "var(--faint)", fontWeight: 800 }}>{v ? "✓ Ya" : "— Tidak"}</span>;
+  const tick = (v) => <span style={{ color: v ? "var(--green-text)" : "var(--faint)", fontWeight: 800 }}>{v ? "Ya" : "Tidak"}</span>;
   return (
     <>
       <div className="module-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>

@@ -1,8 +1,6 @@
 import React from "react";
 import Icon from "./Icon.jsx";
 
-// Pipeline horizontal: tiap tahap berupa lingkaran bernomor yang tersambung garis.
-// steps: [{ id, name, durationMin }]   run: (opsional) batch yang sedang berjalan
 export const fmtClock = (sec) => {
   const s = Math.max(0, Math.floor(sec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;

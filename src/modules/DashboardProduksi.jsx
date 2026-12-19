@@ -5,8 +5,7 @@ import QuickAdd from "../components/QuickAdd.jsx";
 import OrdersCard from "../components/OrdersCard.jsx";
 import DashboardTrendChart from "../components/DashboardTrendChart.jsx";
 import { fmtQty } from "../lib/format.js";
-import { dayNameID } from "../lib/planner.js";
-import { stockStatusClass } from "../lib/solver.js";
+import { dayNameID, stockStatusClass } from "../lib/optimasi-lp.js";
 import { PRODUCTION_PROCESS } from "../lib/roles.js";
 import { capacityOf } from "../lib/pos.js";
 
@@ -212,7 +211,7 @@ export default function DashboardProduksi({
         title="Hasil Produksi 7 Hari Terakhir"
         description="Jumlah unit yang selesai diproduksi setiap hari."
         records={realisasi}
-        valueOf={(entry) => entry.x1 + entry.x2 + entry.x3 + (entry.x4 || 0) + (entry.x5 || 0)}
+        valueOf={(entry) => Object.keys(entry).filter((key) => /^x\d+$/.test(key)).reduce((sum, key) => sum + (Number(entry[key]) || 0), 0)}
       />
 
       <OrdersCard

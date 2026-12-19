@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Icon from "./Icon.jsx";
 
-// Struktur menu untuk Admin Utama: disusun sesuai urutan kerja manajemen.
 const UTAMA_MENU = [
   { id: "Dashboard", label: "Beranda Utama", icon: "grid" },
   {
@@ -26,7 +25,7 @@ const UTAMA_MENU = [
       { id: "Barang Masuk", label: "Catat Barang Masuk", icon: "in" },
       { id: "Distribusi Bahan", label: "Bahan Keluar (Dapur)", icon: "out" },
       { id: "Pengelolaan Bahan Baku", label: "Daftar & Harga Bahan", icon: "list" },
-      { id: "Riwayat Mutasi", label: "Riwayat Keluar-Masuk", icon: "history" },
+      { id: "Riwayat Mutasi", label: "Riwayat Keluar Masuk", icon: "history" },
     ],
   },
   {
@@ -57,7 +56,6 @@ const UTAMA_MENU = [
   },
 ];
 
-// Struktur menu untuk Admin Produksi: tugas dapur di paling atas agar cepat diakses.
 const PRODUKSI_MENU = [
   { id: "Dashboard", label: "Beranda Produksi", icon: "grid" },
   {
@@ -80,7 +78,7 @@ const PRODUKSI_MENU = [
       { id: "Bahan Baku", label: "Cek Stok Bahan", icon: "box" },
       { id: "Distribusi Bahan", label: "Catat Pakai Bahan", icon: "out" },
       { id: "Pengajuan Bahan", label: "Ajukan Beli Bahan", icon: "receipt" },
-      { id: "Riwayat Mutasi", label: "Riwayat Keluar-Masuk", icon: "history" },
+      { id: "Riwayat Mutasi", label: "Riwayat Keluar Masuk", icon: "history" },
     ],
   },
   {
@@ -95,10 +93,9 @@ const PRODUKSI_MENU = [
   },
 ];
 
-// Menu datar & cepat untuk Kasir (front office).
 const KASIR_MENU = [
   { id: "Dashboard", label: "Beranda Kasir", icon: "grid" },
-  { id: "Kasir POS", label: "Kasir POS (Jualan)", icon: "wallet" },
+  { id: "Kasir POS", label: "Kasir TEFA Bakery", icon: "wallet" },
   { id: "Stok Barang Jadi", label: "Stok Roti Siap Jual", icon: "bread" },
   { id: "Pesanan", label: "Pesanan Pelanggan", icon: "receipt" },
   { id: "Riwayat Penjualan", label: "Riwayat Transaksi", icon: "history" },

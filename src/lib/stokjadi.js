@@ -1,9 +1,3 @@
-// ============================================================
-// Stok barang jadi, penjualan, masa simpan, rekomendasi produksi,
-// dan perbandingan frekuensi produksi (1x vs 2x seminggu).
-// Asumsi: roti sisa dijual lagi sampai masa simpannya habis, lalu dibuang (waste).
-// ============================================================
-
 export const DEFAULT_SHELF = { PRD01: 3, PRD02: 4, PRD03: 14, PRD04: 14, PRD05: 21 };
 export const GROUP_OF = { PRD01: "roti", PRD02: "roti", PRD03: "kering", PRD04: "kering", PRD05: "kering" };
 const PROD_DAYS = { roti: [1, 4], kering: [2, 5] };
@@ -22,6 +16,35 @@ export function batchInfo(b, product, today = localYmd()) {
   const shelf = shelfOf(product || { id: b.productId });
   const age = daysBetween(b.date, today);
   return { age, shelf, left: shelf - age, expired: age > shelf };
+}
+
+export function deductBatchesFifo(batches, products, items, today = localYmd()) {
+  const productById = Object.fromEntries(products.map((p) => [p.id, p]));
+  const upd = {};
+  const short = {};
+
+  items.forEach(({ productId, qty }) => {
+    const product = productById[productId];
+    let need = qty;
+    batches
+      .filter((b) => b.productId === productId && b.remaining > 0 && !batchInfo(b, product, today).expired)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .forEach((b) => {
+        if (need <= 0) return;
+        const currentRemaining = upd[b.id] ?? b.remaining;
+        const take = Math.min(currentRemaining, need);
+        upd[b.id] = currentRemaining - take;
+        need -= take;
+      });
+    if (need > 0) short[productId] = need;
+  });
+
+  const batchUpdates = Object.entries(upd).map(([id, remaining]) => ({ id, remaining }));
+  const nextBatches = Object.keys(upd).length
+    ? batches.map((b) => (upd[b.id] !== undefined ? { ...b, remaining: upd[b.id] } : b))
+    : batches;
+
+  return { upd, short, batchUpdates, nextBatches };
 }
 
 export function stockSummary(batches, products, today = localYmd()) {
@@ -47,7 +70,6 @@ export function avgDaily(sales, productId, today = localYmd(), windowDays = 14, 
   return { value: rows.reduce((s, r) => s + r.qty, 0) / observed, real: true };
 }
 
-// Hari produksi berikutnya (>= hari ini) dan lama jeda ke produksi sesudahnya
 export function cycleInfo(group, now = new Date()) {
   const days = PROD_DAYS[group] || PROD_DAYS.roti;
   const at = (o) => { const d = new Date(now); d.setDate(d.getDate() + o); return d; };
@@ -84,7 +106,6 @@ export function overview({ products, batches, sales, approved, now = new Date() 
   return out;
 }
 
-// Perbandingan frekuensi produksi per produk (per minggu)
 export function compareFrequency({ D, product, planQty, setupShare }) {
   const S = shelfOf(product);
   const price = product.price, hpp = product.hpp;

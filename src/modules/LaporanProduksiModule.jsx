@@ -5,9 +5,9 @@ export default function LaporanProduksiModule({ approved, realisasi, products })
   const snap = approved && approved.status === "approved" ? approved.snapshot : null;
   const since = snap ? new Date(approved.approvedAt).toISOString().slice(0, 10) : "0000";
   const rows = realisasi.filter((r) => r.date >= since);
-  const tot = rows.reduce((a, r) => ({ x1: a.x1 + r.x1, x2: a.x2 + r.x2, x3: a.x3 + r.x3, reject: a.reject + (r.reject || 0) }), { x1: 0, x2: 0, x3: 0, reject: 0 });
-  const target = snap ? [snap.monthly.x1, snap.monthly.x2, snap.monthly.x3] : [0, 0, 0];
-  const done = [tot.x1, tot.x2, tot.x3];
+  const tot = { reject: rows.reduce((sum, row) => sum + (Number(row.reject) || 0), 0) };
+  const target = products.map((_, index) => snap ? snap.monthly[`x${index + 1}`] || 0 : 0);
+  const done = products.map((_, index) => rows.reduce((sum, row) => sum + (Number(row[`x${index + 1}`]) || 0), 0));
   const jadi = done.reduce((s, x) => s + x, 0);
   const rejectPct = jadi + tot.reject > 0 ? Math.round((tot.reject / (jadi + tot.reject)) * 100) : 0;
   return (
@@ -26,9 +26,9 @@ export default function LaporanProduksiModule({ approved, realisasi, products })
       <div className="card">
         <div className="module-card-title"><div><h3>Rincian realisasi harian</h3></div></div>
         <div className="data-table-wrap"><table className="data-table">
-          <thead><tr><th>Tanggal</th><th>Dicatat oleh</th><th>Manis</th><th>Tawar</th><th>Kering</th><th>Reject</th><th>Catatan</th></tr></thead>
-          <tbody>{rows.length === 0 && <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--faint)" }}>Belum ada realisasi.</td></tr>}
-            {rows.map((r) => (<tr key={r.id}><td>{r.date} <small>{r.day}</small></td><td>{r.by}</td><td>{r.x1}</td><td>{r.x2}</td><td>{r.x3}</td><td>{r.reject}</td><td>{r.note}</td></tr>))}</tbody>
+          <thead><tr><th>Tanggal</th><th>Dicatat oleh</th>{products.map((product) => <th key={product.id}>{product.name}</th>)}<th>Reject</th><th>Catatan</th></tr></thead>
+          <tbody>{rows.length === 0 && <tr><td colSpan={products.length + 4} style={{ textAlign: "center", color: "var(--faint)" }}>Belum ada realisasi.</td></tr>}
+            {rows.map((r) => (<tr key={r.id}><td>{r.date} <small>{r.day}</small></td><td>{r.by}</td>{products.map((product, index) => <td key={product.id}>{r[`x${index + 1}`] || 0}</td>)}<td>{r.reject}</td><td>{r.note}</td></tr>))}</tbody>
         </table></div>
       </div>
     </>

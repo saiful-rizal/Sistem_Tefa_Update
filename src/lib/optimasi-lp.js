@@ -1,110 +1,39 @@
-// ============================================================================
-// OPTIMASI PRODUKSI ROTI — LINEAR PROGRAMMING / MILP (1 FILE TERPADU)
-// Mengimplementasikan seluruh model matematis & 4 Layer Arsitektur Sistem:
-//   1. Layer Input & Master Data (Modal, BOM > 5 bahan, Harga Jual, HPP, Demand)
-//   2. Layer Logika & Penjadwalan (4 Minggu: Senin-Kamis Roti, Selasa-Jumat Kering)
-//   3. Layer Engine Optimasi MILP Eksak (Branch-and-Bound Bilangan Bulat)
-//   4. Layer Output (Target Produksi, Daftar Belanja Bahan, Jadwal, Proyeksi Laba)
-//
-// Model Matematis:
-//   Variabel Keputusan : x_i ∈ Z>=0 (x1 = Roti Manis, x2 = Roti Tawar, x3 = Kue Kering)
-//   Fungsi Tujuan      : max Z = Σ (p_i - c_i) * x_i
-//   Kendala            :
-//     - Modal          : Σ c_i * x_i <= Modal
-//     - Mesin & SDM    : Σ t_{i,k} * x_i <= Kapasitas_k  (Oven, Mixer, SDM)
-//     - Bahan Baku (n) : Σ a_{j,i} * x_i <= Stok_j       (untuk setiap bahan j = 1..n)
-//     - Permintaan     : Dmin_i <= x_i <= Dmax_i
-// ============================================================================
+import staticData from "../data/tefa-data.json" with { type: "json" };
+import { summarize } from "./pos.js";
+import { overview, shelfOf } from "./stokjadi.js";
 
 export const WEEKS = 4;
 export const DAYS_ROTI = ["Senin", "Kamis"];
 export const DAYS_KERING = ["Selasa", "Jumat"];
-export const CYCLES_PER_MONTH = WEEKS * 2; // 8 siklus roti + 8 siklus kue kering
+export const CYCLES_PER_MONTH = WEEKS * 2;
+export const CYCLES = CYCLES_PER_MONTH;
 
-export const DEFAULT_PARAMS = {
-  modal: 750000,          // Modal harian (Rp)
-  modalBulanan: 15000000, // Modal bulanan M_total (Rp)
-  ovenJam: 8,             // Kapasitas oven (jam/hari)
-  mixerJam: 4,            // Kapasitas mixer (jam/hari)
-  sdmJam: 16,             // Kapasitas tenaga kerja (jam/hari)
-  orderMin: 50,           // Batas minimum pesanan khusus Roti Manis (Dmin)
-};
-
-export const DEFAULT_MATERIALS = [
-  { id: "RM001", name: "Tepung Terigu", unit: "kg", category: "utama", stock: 50, price: 12000, minStock: 10, shelfDays: 180 },
-  { id: "RM002", name: "Air", unit: "liter", category: "utama", stock: 100, price: 500, minStock: 20, shelfDays: 365 },
-  { id: "RM003", name: "Ragi (Yeast)", unit: "kg", category: "utama", stock: 5, price: 120000, minStock: 1, shelfDays: 90 },
-  { id: "RM004", name: "Garam", unit: "kg", category: "utama", stock: 10, price: 15000, minStock: 2, shelfDays: 365 },
-  { id: "RM005", name: "Margarin", unit: "kg", category: "penunjang", stock: 10, price: 35000, minStock: 3, shelfDays: 60 },
-  { id: "RM006", name: "Gula Pasir", unit: "kg", category: "penunjang", stock: 15, price: 16000, minStock: 5, shelfDays: 365 },
-  { id: "RM007", name: "Telur Ayam", unit: "kg", category: "penunjang", stock: 20, price: 26000, minStock: 5, shelfDays: 14 },
-  { id: "RM008", name: "Bread Improver", unit: "kg", category: "penunjang", stock: 5, price: 80000, minStock: 1, shelfDays: 180 },
-  { id: "RM009", name: "Coklat", unit: "kg", category: "isian", stock: 10, price: 85000, minStock: 2, shelfDays: 180 },
-  { id: "RM010", name: "Mesis", unit: "kg", category: "isian", stock: 10, price: 90000, minStock: 2, shelfDays: 180 },
-  { id: "RM011", name: "Kacang", unit: "kg", category: "isian", stock: 10, price: 60000, minStock: 2, shelfDays: 180 },
-  { id: "RM012", name: "Susu", unit: "liter", category: "isian", stock: 20, price: 18000, minStock: 5, shelfDays: 7 },
-  { id: "RM013", name: "Bahan Lain-lain", unit: "kg", category: "lain", stock: 20, price: 30000, minStock: 5, shelfDays: 180 },
-];
-
-export const DEFAULT_PRODUCTS = [
-  {
-    id: "PRD01",
-    name: "Roti Manis",
-    price: 5000,
-    hpp: 3000,
-    margin: 2000,
-    oven: 2,
-    mixer: 1,
-    sdm: 1,
-    dmin: 0,
-    dmax: 250,
-    shelfDays: 3,
-    bom: { RM001: 0.026, RM002: 0.01, RM003: 0.0003, RM004: 0.0003, RM005: 0.003, RM006: 0.004, RM007: 0.003, RM008: 0.0003, RM013: 0.0005, RM009: 0.0015, RM010: 0.0005, RM012: 0.0015 },
-  },
-  {
-    id: "PRD02",
-    name: "Roti Tawar",
-    price: 12000,
-    hpp: 7000,
-    margin: 5000,
-    oven: 5,
-    mixer: 2,
-    sdm: 3,
-    dmin: 0,
-    dmax: 100,
-    shelfDays: 4,
-    bom: { RM001: 0.13, RM002: 0.05, RM003: 0.0015, RM004: 0.0015, RM005: 0.015, RM006: 0.02, RM007: 0.015, RM008: 0.0015, RM013: 0.0025, RM012: 0.01 },
-  },
-  {
-    id: "PRD03",
-    name: "Roti Kering (Bagelan)",
-    price: 10000,
-    hpp: 6000,
-    margin: 4000,
-    oven: 3,
-    mixer: 1.5,
-    sdm: 2,
-    dmin: 0,
-    dmax: 100,
-    shelfDays: 14,
-    bom: { RM001: 0.052, RM002: 0.02, RM003: 0.0006, RM004: 0.0006, RM005: 0.006, RM006: 0.008, RM007: 0.006, RM008: 0.0006, RM013: 0.001, RM009: 0.002, RM011: 0.004, RM012: 0.002 },
-  },
-];
+export const PRODUCTS_DEFAULT = staticData.products;
+export const MATERIALS_DEFAULT = staticData.materials;
+export const DEFAULTS = staticData.defaults;
+export const DEFAULT_PARAMS = DEFAULTS;
+export const DEFAULT_PRODUCTS = PRODUCTS_DEFAULT;
+export const DEFAULT_MATERIALS = MATERIALS_DEFAULT;
+export const LABA_KEMARIN = staticData.labaKemarin;
+export const DAILY = staticData.daily;
+export const WEEKLY = staticData.weekly;
+export const ORDERS = staticData.orders;
+export const STOCK_LOGS_DEFAULT = staticData.stockLogs || [];
+export const PRODUCTION_PROCESS = staticData.productionProcess || [];
+export const CAPACITY_RULES = staticData.capacityRules || {};
+export const PAYMENT_METHODS = staticData.paymentMethods || [];
+export const RECORDING_METHODS = staticData.recordingMethods || [];
+export const COST_CATEGORIES = staticData.costCategories || [];
+export const MATERIAL_MIX_RATIO = staticData.materialMixRatio || {};
 
 const floorDiv = (avail, perUnit) => (perUnit > 0 ? Math.floor(avail / perUnit + 1e-9) : Infinity);
 const marginOf = (p) => (p.margin != null ? p.margin : (p.price || 0) - (p.hpp || 0));
 
-/**
- * Hitung total biaya bahan baku murni per 1 unit produk dari matriks resep BOM.
- */
 export function hitungBiayaResepPerUnit(product, materials = DEFAULT_MATERIALS) {
   const bom = product?.bom || {};
   return materials.reduce((sum, m) => sum + (bom[m.id] || 0) * (m.price || 0), 0);
 }
 
-/**
- * Hitung batas atas produksi berdasarkan stok seluruh bahan baku (a_{j,i} * x_i <= Stok_j).
- */
 export function batasStokProduk(stockMap, bom = {}, dmax = Infinity) {
   let cap = dmax;
   for (const mid of Object.keys(bom)) {
@@ -116,9 +45,6 @@ export function batasStokProduk(stockMap, bom = {}, dmax = Infinity) {
   return Math.max(0, cap);
 }
 
-/**
- * Prediksi daya tahan stok bahan baku (hari) dan saran pembelian untuk 7 hari ke depan.
- */
 export function prediksiKetahananStok(materials, usage, remain) {
   const out = {};
   for (const m of materials) {
@@ -149,9 +75,6 @@ export function prediksiKetahananStok(materials, usage, remain) {
   return out;
 }
 
-/**
- * Verifikasi apakah sebuah solusi x memenuhi seluruh kendala model LP/MILP.
- */
 export function verifikasiKendalaLP(xs, params, materials = DEFAULT_MATERIALS, products = DEFAULT_PRODUCTS) {
   const caps = {
     modal: Number(params.modal) || 0,
@@ -189,12 +112,6 @@ export function verifikasiKendalaLP(xs, params, materials = DEFAULT_MATERIALS, p
   return { feasible: violations.length === 0, violations, used, caps };
 }
 
-/**
- * LAYER 3 (ENGINE OPTIMASI MILP EKSAK) — SKENARIO HARIAN / PER SIKLUS
- * Menggunakan Branch-and-Bound bilangan bulat untuk memaksimalkan laba:
- *   max Z = Σ (p_i - c_i) * x_i
- * dengan kendala modal, oven, mixer, SDM, stok seluruh bahan baku (n > 5), dan Dmin <= x_i <= Dmax.
- */
 export function solveProduksiHarian(
   params = DEFAULT_PARAMS,
   materials = DEFAULT_MATERIALS,
@@ -241,7 +158,7 @@ export function solveProduksiHarian(
   const dmaxs = products.map((p) => (p.dmax != null ? p.dmax : Infinity));
   const margins = products.map(marginOf);
 
-  // Cek kelayakan batas minimum (Dmin)
+
   let minModal = 0, minOven = 0, minMixer = 0, minSdm = 0;
   const minMatUsage = {};
   for (let i = 0; i < n; i++) {
@@ -263,7 +180,7 @@ export function solveProduksiHarian(
     if (kurang) return infeasible(`Stok ${kurang.name} tidak cukup untuk memenuhi pesanan minimum.`);
   }
 
-  // Hitung batas atas per produk dari sisa kapasitas setelah Dmin terpenuhi
+
   const maxPossible = (idx, remModal, remOven, remMixer, remSdm, remStocks) => {
     const p = products[idx];
     let hi = Math.min(
@@ -284,16 +201,19 @@ export function solveProduksiHarian(
     return Math.max(dmins[idx], Number.isFinite(hi) ? hi : dmins[idx]);
   };
 
-  // Branch-and-Bound eksak untuk bilangan bulat (MILP)
+
   let bestProfit = -1;
   let bestX = null;
   let nodes = 0;
+  let nodeLimitReached = false;
   const MAX_NODES = 120000;
   const currentX = new Array(n).fill(0);
+  const searchOrder = products.map((_, index) => index).sort((a, b) => margins[b] - margins[a]);
 
   const upperBound = (startIdx, curProfit, remModal, remOven, remMixer, remSdm, remStocks) => {
     let ub = curProfit;
-    for (let i = startIdx; i < n; i++) {
+    for (let position = startIdx; position < n; position++) {
+      const i = searchOrder[position];
       if (margins[i] <= 0) continue;
       const hi = maxPossible(i, remModal, remOven, remMixer, remSdm, remStocks);
       ub += hi * margins[i];
@@ -302,7 +222,11 @@ export function solveProduksiHarian(
   };
 
   const dfs = (idx, curProfit, remModal, remOven, remMixer, remSdm, remStocks) => {
-    if (nodes++ > MAX_NODES) return;
+    if (nodes >= MAX_NODES) {
+      nodeLimitReached = true;
+      return;
+    }
+    nodes++;
     if (idx === n) {
       if (curProfit > bestProfit) {
         bestProfit = curProfit;
@@ -310,14 +234,15 @@ export function solveProduksiHarian(
       }
       return;
     }
-    // Pruning jika batas atas optimistik tidak bisa mengalahkan bestProfit
+
     if (upperBound(idx, curProfit, remModal, remOven, remMixer, remSdm, remStocks) <= bestProfit) return;
 
-    const p = products[idx];
-    const lo = dmins[idx];
-    const hi = maxPossible(idx, remModal, remOven, remMixer, remSdm, remStocks);
+    const productIndex = searchOrder[idx];
+    const p = products[productIndex];
+    const lo = dmins[productIndex];
+    const hi = maxPossible(productIndex, remModal, remOven, remMixer, remSdm, remStocks);
 
-    // Iterasi dari hi -> lo agar solusi tinggi ditemukan cepat dan mempercepat pruning
+
     for (let v = hi; v >= lo; v--) {
       const add = v - lo;
       const nm = remModal - add * (p.hpp || 0);
@@ -340,8 +265,9 @@ export function solveProduksiHarian(
         if (!ok) continue;
       }
 
-      currentX[idx] = v;
-      dfs(idx + 1, curProfit + v * margins[idx], nm, no, nx, ns, nextStocks);
+      currentX[productIndex] = v;
+      dfs(idx + 1, curProfit + v * margins[productIndex], nm, no, nx, ns, nextStocks);
+      if (nodeLimitReached) break;
     }
   };
 
@@ -391,7 +317,8 @@ export function solveProduksiHarian(
   const stockConstrained = useStockConstraint && materials.some((m) => remain[m.id] < (m.minStock || 0));
 
   return {
-    status: "Optimal",
+    status: nodeLimitReached ? "Feasible" : "Optimal",
+    reason: nodeLimitReached ? "Batas pencarian solver tercapai; solusi layak ditemukan tetapi belum terbukti optimal." : undefined,
     x: bestX,
     x1: bestX[0] || 0,
     x2: bestX[1] || 0,
@@ -409,91 +336,163 @@ export function solveProduksiHarian(
   };
 }
 
-/**
- * LAYER 2, 3 & 4 — PERENCANA BULANAN (ALOKASI MODAL, BELANJA BAHAN, JADWAL & LABA)
- * Sesuai arsitektur klien:
- *   - Siklus 1 (Senin & Kamis) : Roti Manis + Roti Tawar (8 siklus / bulan)
- *   - Siklus 2 (Selasa & Jumat): Kue Kering / Bagelan   (8 siklus / bulan)
- */
 export function hitungRencanaBulanan(
   params = DEFAULT_PARAMS,
   products = DEFAULT_PRODUCTS,
   materials = DEFAULT_MATERIALS
 ) {
-  const [A, B, C] = products;
   const M = Math.max(0, Number(params.modalBulanan) || 0);
   const caps = {
     oven: (Number(params.ovenJam) || 0) * 60,
     mixer: (Number(params.mixerJam) || 0) * 60,
     sdm: (Number(params.sdmJam) || 0) * 60,
   };
-  const dminA = Math.max(A.dmin || 0, Number(params.orderMin) || 0);
+  const dmins = products.map((product, index) =>
+    Math.max(Number(product.dmin) || 0, index === 0 ? Number(params.orderMin) || 0 : 0)
+  );
+  const dmaxs = products.map((product) =>
+    product.dmax != null && Number.isFinite(Number(product.dmax))
+      ? Math.max(0, Math.floor(Number(product.dmax)))
+      : Infinity
+  );
+  const margins = products.map(marginOf);
+  const groupOf = (index) => (index < 2 ? "roti" : "kering");
+  const constraints = [
+    { name: "Modal", limit: M, coefficients: products.map((product) => (Number(product.hpp) || 0) * CYCLES_PER_MONTH) },
+    ...["oven", "mixer", "sdm"].map((resource) => ({
+      name: `${resource}:roti`,
+      limit: caps[resource],
+      coefficients: products.map((product, index) =>
+        groupOf(index) === "roti" ? Number(product[resource]) || 0 : 0
+      ),
+    })),
+    ...["oven", "mixer", "sdm"].map((resource) => ({
+      name: `${resource}:kering`,
+      limit: caps[resource],
+      coefficients: products.map((product, index) =>
+        groupOf(index) === "kering" ? Number(product[resource]) || 0 : 0
+      ),
+    })),
+    ...materials.map((material) => ({
+      name: `stok:${material.id}`,
+      limit: Math.max(0, Number(material.stock) || 0),
+      coefficients: products.map(
+        (product) => (Number(product.bom && product.bom[material.id]) || 0) * CYCLES_PER_MONTH
+      ),
+    })),
+  ];
 
-  const solveCycleRoti = (modalCycle) => {
-    const res = solveProduksiHarian(
-      { ...params, modal: modalCycle, orderMin: dminA },
-      materials,
-      [A, B],
-      { useStockConstraint: false }
+  const infeasible = (reason) => ({
+    status: "Infeasible",
+    reason,
+    modal: M,
+    monthly: Object.assign(
+      { units: 0, revenue: 0, hpp: 0, profit: 0 },
+      ...products.map((_, index) => ({ [`x${index + 1}`]: 0 }))
+    ),
+    shopping: [],
+    days: [],
+    usage: {},
+  });
+
+  if (!products.length) return infeasible("Belum ada produk yang dapat dioptimalkan.");
+  const invalidMinimum = products.find((_, index) => dmins[index] > dmaxs[index]);
+  if (invalidMinimum) {
+    return infeasible(`Pesanan minimum ${invalidMinimum.name} melebihi batas permintaan maksimum.`);
+  }
+
+  const remaining = constraints.map((constraint) => {
+    const minUsed = dmins.reduce(
+      (sum, quantity, index) => sum + quantity * constraint.coefficients[index],
+      0
     );
-    return res.status === "Optimal" ? { x1: res.x1, x2: res.x2, profit: res.profit } : null;
-  };
+    return constraint.limit - minUsed;
+  });
+  const violatedMin = constraints.find((constraint, index) => remaining[index] < -1e-8);
+  if (violatedMin) {
+    const reason = violatedMin.name.startsWith("stok:")
+      ? `Stok ${materials.find((material) => violatedMin.name === `stok:${material.id}`)?.name || "bahan baku"} tidak cukup untuk memenuhi pesanan minimum.`
+      : violatedMin.name === "Modal"
+        ? "Modal bulanan belum cukup untuk memenuhi pesanan minimum."
+        : "Kapasitas mesin atau SDM belum cukup untuk memenuhi pesanan minimum.";
+    return infeasible(reason);
+  }
 
-  const solveCycleKering = (modalCycle) => {
-    const res = solveProduksiHarian(
-      { ...params, modal: modalCycle, orderMin: C.dmin || 0 },
-      materials,
-      [C],
-      { useStockConstraint: false }
-    );
-    return res.status === "Optimal" ? { x3: res.x1, profit: res.profit } : { x3: 0, profit: 0 };
-  };
+  const order = products.map((_, index) => index).sort((a, b) => margins[b] - margins[a]);
+  const quantity = [...dmins];
+  const maxNodes = 500000;
+  let nodes = 0;
+  let stoppedAtLimit = false;
+  let bestProfit = dmins.reduce((sum, value, index) => sum + value * margins[index], 0);
+  let bestQuantities = [...dmins];
 
-  // Cari pembagian persentase modal terbaik antara Siklus Roti dan Siklus Kue Kering
-  let best = null;
-  for (let pct = 0; pct <= 100; pct++) {
-    const mRoti = (M * pct) / 100;
-    const mKering = M - mRoti;
-    const r = solveCycleRoti(mRoti / CYCLES_PER_MONTH);
-    if (!r) continue;
-    const k = solveCycleKering(mKering / CYCLES_PER_MONTH);
-    const totalProfit = CYCLES_PER_MONTH * (r.profit + k.profit);
-    if (!best || totalProfit > best.totalProfit) {
-      best = { pct, r, k, totalProfit, mRoti, mKering };
+  const maxAdditional = (index) => {
+    let high = dmaxs[index] - dmins[index];
+    for (let c = 0; c < constraints.length; c++) {
+      const coefficient = constraints[c].coefficients[index];
+      if (coefficient > 0) high = Math.min(high, Math.floor((remaining[c] + 1e-9) / coefficient));
     }
-  }
-
-  if (!best) {
-    return {
-      status: "Infeasible",
-      reason: "Modal atau kapasitas belum cukup untuk memenuhi pesanan minimum per siklus.",
-      modal: M,
-      monthly: { x1: 0, x2: 0, x3: 0, units: 0, revenue: 0, hpp: 0, profit: 0 },
-      shopping: [],
-      days: [],
-      usage: {},
-    };
-  }
-
-  const { r, k } = best;
-  const monthly = {
-    x1: CYCLES_PER_MONTH * r.x1,
-    x2: CYCLES_PER_MONTH * r.x2,
-    x3: CYCLES_PER_MONTH * k.x3,
+    return Math.max(0, Number.isFinite(high) ? high : 0);
   };
-  const xs = [monthly.x1, monthly.x2, monthly.x3];
+
+  const upperBound = (depth, profit) => {
+    let bound = profit;
+    for (let position = depth; position < order.length; position++) {
+      const index = order[position];
+      if (margins[index] > 0) bound += maxAdditional(index) * margins[index];
+    }
+    return bound;
+  };
+
+  const search = (depth, profit) => {
+    if (nodes >= maxNodes) {
+      stoppedAtLimit = true;
+      return;
+    }
+    nodes++;
+    if (depth === order.length) {
+      if (profit > bestProfit) {
+        bestProfit = profit;
+        bestQuantities = [...quantity];
+      }
+      return;
+    }
+    if (upperBound(depth, profit) <= bestProfit + 1e-9) return;
+
+    const index = order[depth];
+    const high = margins[index] > 0 ? maxAdditional(index) : 0;
+    for (let additional = high; additional >= 0; additional--) {
+      quantity[index] = dmins[index] + additional;
+      for (let c = 0; c < constraints.length; c++) {
+        remaining[c] -= additional * constraints[c].coefficients[index];
+      }
+      search(depth + 1, profit + additional * margins[index]);
+      for (let c = 0; c < constraints.length; c++) {
+        remaining[c] += additional * constraints[c].coefficients[index];
+      }
+      if (stoppedAtLimit) break;
+    }
+    quantity[index] = dmins[index];
+  };
+  search(0, bestProfit);
+
+  const xs = bestQuantities.map((quantity) => quantity * CYCLES_PER_MONTH);
+  const monthly = Object.assign(
+    { units: xs.reduce((sum, value) => sum + value, 0) },
+    ...xs.map((value, index) => ({ [`x${index + 1}`]: value }))
+  );
   monthly.units = xs.reduce((s, x) => s + x, 0);
   monthly.revenue = xs.reduce((s, x, i) => s + x * products[i].price, 0);
   monthly.hpp = xs.reduce((s, x, i) => s + x * products[i].hpp, 0);
-  monthly.profit = monthly.revenue - monthly.hpp;
+  monthly.profit = bestProfit * CYCLES_PER_MONTH;
 
-  // Matriks kebutuhan bahan baku bulanan (BOM * output bulanan)
+
   const usage = {};
   for (const m of materials) {
     usage[m.id] = xs.reduce((s, x, i) => s + x * ((products[i].bom || {})[m.id] || 0), 0);
   }
 
-  // Rencana belanja bahan baku (kebutuhan + stok pengaman - stok saat ini)
+
   const shopping = materials.map((m) => {
     const need = usage[m.id] || 0;
     const safety = m.minStock || 0;
@@ -518,35 +517,33 @@ export function hitungRencanaBulanan(
   const belanja = shopping.reduce((s, x) => s + x.cost, 0);
   const bahanTerpakai = xs.reduce((s, x, i) => s + x * hitungBiayaResepPerUnit(products[i], materials), 0);
 
-  // Utilisasi & faktor pembatas (bottleneck)
+
   const util = (used, cap) => (cap > 0 ? used / cap : 0);
-  const rotiUsed = {
-    oven: r.x1 * A.oven + r.x2 * B.oven,
-    mixer: r.x1 * A.mixer + r.x2 * B.mixer,
-    sdm: r.x1 * A.sdm + r.x2 * B.sdm,
-    modal: r.x1 * A.hpp + r.x2 * B.hpp,
-  };
-  const kerUsed = {
-    oven: k.x3 * C.oven,
-    mixer: k.x3 * C.mixer,
-    sdm: k.x3 * C.sdm,
-    modal: k.x3 * C.hpp,
-  };
+  const rotiIndices = products.map((_, index) => index).filter((index) => groupOf(index) === "roti");
+  const keringIndices = products.map((_, index) => index).filter((index) => groupOf(index) === "kering");
+  const usedByGroup = (indices) => Object.fromEntries(
+    ["oven", "mixer", "sdm", "hpp"].map((resource) => [
+      resource,
+      indices.reduce((sum, index) => sum + bestQuantities[index] * (Number(products[index][resource]) || 0), 0),
+    ])
+  );
+  const rotiUsed = usedByGroup(rotiIndices);
+  const kerUsed = usedByGroup(keringIndices);
   const utilRoti = {
     Oven: util(rotiUsed.oven, caps.oven),
     Mixer: util(rotiUsed.mixer, caps.mixer),
     SDM: util(rotiUsed.sdm, caps.sdm),
-    Modal: util(rotiUsed.modal, best.mRoti / CYCLES_PER_MONTH),
+    Modal: util(rotiUsed.hpp, M / CYCLES_PER_MONTH),
   };
   const utilKering = {
     Oven: util(kerUsed.oven, caps.oven),
     Mixer: util(kerUsed.mixer, caps.mixer),
     SDM: util(kerUsed.sdm, caps.sdm),
-    Modal: util(kerUsed.modal, best.mKering / CYCLES_PER_MONTH),
+    Modal: util(kerUsed.hpp, M / CYCLES_PER_MONTH),
   };
   const topRoti = Object.entries(utilRoti).sort((a, b) => b[1] - a[1])[0];
   const topKering = Object.entries(utilKering).sort((a, b) => b[1] - a[1])[0];
-  const atDemand = r.x2 >= B.dmax && k.x3 >= C.dmax;
+  const atDemand = products.some((product, index) => Number.isFinite(dmaxs[index]) && bestQuantities[index] >= dmaxs[index]);
   const bottleneck =
     atDemand && topRoti[1] < 0.95 && topKering[1] < 0.95
       ? { name: "Permintaan pasar (Dmax)", pct: 100 }
@@ -554,43 +551,45 @@ export function hitungRencanaBulanan(
         ? { name: `${topRoti[0]} (siklus roti)`, pct: Math.round(topRoti[1] * 100) }
         : { name: `${topKering[0]} (siklus kering)`, pct: Math.round(topKering[1] * 100) };
 
-  // Jadwal produksi 4 minggu (Senin, Selasa, Kamis, Jumat)
+
   const days = [];
   for (let w = 1; w <= WEEKS; w++) {
     for (const [day, group] of [["Senin", "roti"], ["Selasa", "kering"], ["Kamis", "roti"], ["Jumat", "kering"]]) {
-      days.push(
-        group === "roti"
-          ? {
-              week: w,
-              day,
-              group,
-              items: [{ pid: A.id, name: A.name, qty: r.x1 }, { pid: B.id, name: B.name, qty: r.x2 }],
-              hpp: r.x1 * A.hpp + r.x2 * B.hpp,
-              revenue: r.x1 * A.price + r.x2 * B.price,
-            }
-          : {
-              week: w,
-              day,
-              group,
-              items: [{ pid: C.id, name: C.name, qty: k.x3 }],
-              hpp: k.x3 * C.hpp,
-              revenue: k.x3 * C.price,
-            }
-      );
+      const indices = group === "roti" ? rotiIndices : keringIndices;
+      const items = indices.map((index) => ({
+        pid: products[index].id,
+        name: products[index].name,
+        qty: bestQuantities[index],
+      }));
+      days.push({
+        week: w,
+        day,
+        group,
+        items,
+        hpp: indices.reduce((sum, index) => sum + bestQuantities[index] * products[index].hpp, 0),
+        revenue: indices.reduce((sum, index) => sum + bestQuantities[index] * products[index].price, 0),
+      });
     }
   }
 
   return {
-    status: "Optimal",
+    status: stoppedAtLimit ? "Feasible" : "Optimal",
+    reason: stoppedAtLimit ? "Batas pencarian solver tercapai; solusi layak ditemukan tetapi belum terbukti optimal." : undefined,
     modal: M,
     split: {
-      rotiPct: best.pct,
-      roti: best.mRoti,
-      kering: best.mKering,
-      perCycleRoti: best.mRoti / CYCLES_PER_MONTH,
-      perCycleKering: best.mKering / CYCLES_PER_MONTH,
+      rotiPct: monthly.hpp > 0 ? Math.round((rotiUsed.hpp / monthly.hpp) * 100) : 0,
+      roti: rotiUsed.hpp * CYCLES_PER_MONTH,
+      kering: kerUsed.hpp * CYCLES_PER_MONTH,
+      perCycleRoti: rotiUsed.hpp,
+      perCycleKering: kerUsed.hpp,
     },
-    cycle: { roti: r, kering: k },
+    cycle: {
+      roti: { x1: bestQuantities[0] || 0, x2: bestQuantities[1] || 0 },
+      kering: {
+        x3: bestQuantities[2] || 0,
+        ...Object.fromEntries(bestQuantities.slice(2).map((value, index) => [`x${index + 3}`, value])),
+      },
+    },
     monthly,
     usage,
     shopping,
@@ -608,7 +607,7 @@ export function hitungRencanaBulanan(
     perProduct: products.map((p, i) => ({
       id: p.id,
       name: p.name,
-      perCycle: i === 0 ? r.x1 : i === 1 ? r.x2 : k.x3,
+      perCycle: bestQuantities[i],
       monthly: xs[i],
       revenue: xs[i] * p.price,
       profit: xs[i] * marginOf(p),
@@ -618,9 +617,6 @@ export function hitungRencanaBulanan(
   };
 }
 
-/**
- * Analisis sensitivitas perubahan modal bulanan terhadap omzet, laba, dan ROI.
- */
 export function analisisSkenarioModal(
   params = DEFAULT_PARAMS,
   products = DEFAULT_PRODUCTS,
@@ -644,9 +640,92 @@ export function analisisSkenarioModal(
   });
 }
 
-// ============================================================================
-// Eksekusi langsung via Node CLI: node src/lib/optimasi-lp.js
-// ============================================================================
+export const solveMILP = (params, materials = MATERIALS_DEFAULT, products = PRODUCTS_DEFAULT) =>
+  solveProduksiHarian(params, materials, products);
+export const planMonthly = (params, products = PRODUCTS_DEFAULT, materials = MATERIALS_DEFAULT) =>
+  hitungRencanaBulanan(params, products, materials);
+export const scenarios = analisisSkenarioModal;
+export const predictCoverage = prediksiKetahananStok;
+export const maxByStock = batasStokProduk;
+
+export function calculateSystem({
+  params = DEFAULT_PARAMS,
+  products = PRODUCTS_DEFAULT,
+  materials = MATERIALS_DEFAULT,
+  batches = [],
+  sales = [],
+  approved = null,
+  transactions = [],
+  now = new Date(),
+} = {}) {
+  const res = solveMILP(params, materials, products);
+  const stokJadi = overview({ products, batches, sales, approved, now });
+  const demandCaps = Object.fromEntries(products.map((product) => {
+    const stockInfo = stokJadi[product.id];
+    if (!stockInfo || !stockInfo.avg.real) return [product.id, null];
+    const maxDemand = Number.isFinite(Number(product.dmax)) ? Number(product.dmax) : Infinity;
+    const cap = Math.max(1, Math.min(
+      maxDemand,
+      Math.ceil(stockInfo.avg.value * Math.min(3.5, shelfOf(product)))
+    ));
+    return [product.id, { name: product.name, real: true, cap }];
+  }));
+  const planProducts = params.useDemand
+    ? products.map((product) => demandCaps[product.id]
+      ? { ...product, dmax: demandCaps[product.id].cap }
+      : product)
+    : products;
+  const plan = planMonthly(params, planProducts, materials);
+  const coverage = res.coverage || predictCoverage(materials, res.usage || {}, res.remain || {});
+  const lowStockCount = materials.filter((material) => {
+    const status = coverage[material.id] && coverage[material.id].status;
+    return status === "Kritis" || status === "Habis";
+  }).length;
+  const stockValue = materials.reduce((sum, material) =>
+    sum + (material.stock || 0) * (material.price || 0), 0);
+
+  return {
+    res,
+    stokJadi,
+    demandCaps,
+    plan,
+    coverage,
+    lowStockCount,
+    stockValue,
+    posSummary: summarize(transactions),
+  };
+}
+
+export function stockStatusClass(status) {
+  if (status === "Aman") return "done";
+  if (status === "Waspada") return "process";
+  return "wait";
+}
+
+export function loadLocal(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLocal(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+
+  }
+}
+
+export function dayNameID(date = new Date()) {
+  return ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][date.getDay()];
+}
+
+
+
+
 const isCli = typeof process !== "undefined" && process.argv && process.argv[1] && process.argv[1].endsWith("optimasi-lp.js");
 if (isCli) {
   const rp = (v) => "Rp " + Math.round(v).toLocaleString("id-ID");

@@ -1,7 +1,7 @@
 import React from "react";
 import Icon from "../components/Icon.jsx";
 import { rp } from "../lib/format.js";
-import { summarize, PAY_METHODS } from "../lib/pos.js";
+import { PAY_METHODS } from "../lib/pos.js";
 
 function downloadCsv(filename, rows) {
   const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -14,8 +14,8 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-export default function LaporanModule({ res, materials = [], stockValue, trx = [], notify }) {
-  const pos = summarize(trx);
+export default function LaporanModule({ res, materials = [], stockValue, trx = [], posSummary, notify }) {
+  const pos = posSummary;
   const margin = res.revenue > 0 ? Math.round((res.profit / res.revenue) * 100) : 0;
 
   const handleExport = (kind) => {
@@ -57,7 +57,7 @@ export default function LaporanModule({ res, materials = [], stockValue, trx = [
               {PAY_METHODS.map((m) => (
                 <tr key={m.id}>
                   <td><b>{m.label}</b></td>
-                  <td>{trx.filter((t) => t.method === m.id).length}</td>
+                  <td>{pos.byMethodCount[m.id] || 0}</td>
                   <td>{rp(pos.byMethod[m.id] || 0)}</td>
                 </tr>
               ))}

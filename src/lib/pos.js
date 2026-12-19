@@ -1,6 +1,3 @@
-// ============================================================
-// Bantuan untuk Kasir POS, kapasitas produksi, dan alokasi biaya.
-// ============================================================
 import { MATERIAL_MIX_RATIO, CAPACITY_RULES } from "./roles.js";
 
 export const PAY_METHODS = [
@@ -15,8 +12,6 @@ export const pad2 = (n) => String(n).padStart(2, "0");
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 export const hhmm = (iso) => { const d = new Date(iso); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
-// Kapasitas produksi per hari menurut mode yang dipilih Admin Utama.
-// rutin = 10–15 kg (dipakai pada Senin & Kamis), penuh = 25 kg.
 export function capacityOf(params) {
   const R = CAPACITY_RULES;
   const mode = params && params.kapasitasMode === "penuh" ? "penuh" : "rutin";
@@ -24,7 +19,6 @@ export function capacityOf(params) {
   return { mode, min: R.routineKgMin, max: R.routineKgMax, label: `Rutin ${R.routineKgMin}–${R.routineKgMax} kg` };
 }
 
-// Hari produksi rutin (Senin & Kamis) dalam bulan berjalan.
 export function productionDaysOfMonth(date = new Date()) {
   const y = date.getFullYear(), m = date.getMonth();
   const out = [];
@@ -35,7 +29,6 @@ export function productionDaysOfMonth(date = new Date()) {
   return out;
 }
 
-// Pembagian biaya resep (persen): 60 utama, 20 penunjang, 10 isian, 10 overhead.
 export const COST_SPLIT = [
   { key: "utama", label: "Bahan utama", pct: MATERIAL_MIX_RATIO.utama ?? 60, note: "Tepung, air, ragi, garam" },
   { key: "penunjang", label: "Bahan penunjang", pct: MATERIAL_MIX_RATIO.penunjang ?? 20, note: "Margarin, gula, telur, improver" },
@@ -43,13 +36,13 @@ export const COST_SPLIT = [
   { key: "overhead", label: "Overhead", pct: MATERIAL_MIX_RATIO.lain ?? 10, note: "Listrik, gas, gaji, kemasan" },
 ];
 
-// Ringkasan penjualan dari daftar transaksi.
 export function summarize(trx) {
-  const out = { count: 0, total: 0, items: 0, byMethod: { Tunai: 0, QRIS: 0, Transfer: 0 }, byProduct: {} };
+  const out = { count: 0, total: 0, items: 0, byMethod: { Tunai: 0, QRIS: 0, Transfer: 0 }, byMethodCount: { Tunai: 0, QRIS: 0, Transfer: 0 }, byProduct: {} };
   trx.forEach((t) => {
     out.count += 1;
     out.total += t.total;
     out.byMethod[t.method] = (out.byMethod[t.method] || 0) + t.total;
+    out.byMethodCount[t.method] = (out.byMethodCount[t.method] || 0) + 1;
     t.items.forEach((i) => {
       out.items += i.qty;
       const b = out.byProduct[i.productId] || { name: i.name, qty: 0, total: 0 };

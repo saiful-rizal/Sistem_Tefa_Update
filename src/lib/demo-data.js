@@ -1,6 +1,5 @@
 import { batchInfo, localYmd } from "./stokjadi.js";
-import { planMonthly } from "./planner.js";
-import { loadLocal, saveLocal } from "./solver.js";
+import { planMonthly, loadLocal, saveLocal } from "./optimasi-lp.js";
 
 const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const pad2 = (value) => String(value).padStart(2, "0");

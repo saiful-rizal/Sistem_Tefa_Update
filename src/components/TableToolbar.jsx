@@ -56,23 +56,27 @@ export default function TableToolbar({
             <Icon name="clock" size={13} /> Tanggal
           </span>
           {onDateFrom && (
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => onDateFrom(e.target.value)}
-              aria-label="Dari tanggal"
-              title="Dari tanggal"
-            />
+            <div className="table-date-control">
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => onDateFrom(e.target.value)}
+                aria-label="Dari tanggal"
+                title="Dari tanggal"
+              />
+            </div>
           )}
           {onDateFrom && onDateTo && <span className="table-date-sep">s/d</span>}
           {onDateTo && (
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => onDateTo(e.target.value)}
-              aria-label="Sampai tanggal"
-              title="Sampai tanggal"
-            />
+            <div className="table-date-control">
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => onDateTo(e.target.value)}
+                aria-label="Sampai tanggal"
+                title="Sampai tanggal"
+              />
+            </div>
           )}
         </div>
       )}

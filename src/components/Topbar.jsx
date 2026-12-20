@@ -49,6 +49,19 @@ export default function Topbar({
   apiStatus,
 }) {
   const pageLabel = PAGE_LABELS[page] || page;
+  const openPageFilter = () => {
+    const filterSection = document.querySelector(".table-toolbar, [data-filter-section], .filter-row");
+    if (!filterSection) {
+      notify("Halaman ini belum memiliki bagian filter.");
+      return;
+    }
+    filterSection.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => {
+      const control = filterSection.querySelector("input:not([type=hidden]), select, button");
+      if (control) control.focus();
+    }, 350);
+  };
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -81,6 +94,10 @@ export default function Topbar({
       </div>
 
       <div className="top-right">
+        <button type="button" className="topbar-filter-btn" aria-label="Buka filter halaman" title="Filter halaman" onClick={openPageFilter}>
+          <Icon name="filter" size={15} />
+          <span>Filter</span>
+        </button>
         <button type="button" className="icon-btn" aria-label="Buka panduan" title="Panduan Cepat" onClick={() => setHelpOpen(true)}>
           <Icon name="help" size={16} />
         </button>

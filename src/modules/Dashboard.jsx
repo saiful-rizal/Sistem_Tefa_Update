@@ -80,6 +80,14 @@ export default function Dashboard({
     return solveMILP({ ...params, ...draftParams }, materials, products);
   }, [paramModalOpen, draftParams, params, materials, products, res]);
 
+  const simulationRows = products.map((product, index) => ({
+    id: product.id || product.name || String(index),
+    name: product.name,
+    quantity: Math.max(0, Math.round(Number((res.x || [])[index]) || 0)),
+  }));
+  const totalSimulationUnits = simulationRows.reduce((total, row) => total + row.quantity, 0);
+  const maxSimulationUnits = Math.max(1, ...simulationRows.map((row) => row.quantity));
+
   const applyParamPopup = () => {
     const keys = ["modal", "ovenJam", "mixerJam", "sdmJam", "orderMin"];
     if (setParam) {
@@ -555,6 +563,32 @@ export default function Dashboard({
           </div>
           <div className="formula">
             <b>Cara kerja simulasi:</b> Sistem mencari kombinasi Roti Manis, Roti Tawar, dan Bagelan dengan laba tertinggi tanpa melebihi modal, jam oven, mixer, SDM, dan stok bahan di gudang.
+          </div>
+          <div className="dashboard-simulation-plan">
+            <div className="dashboard-simulation-plan-head">
+              <strong>Target produksi harian</strong>
+              <span className={"chip-status " + (res.status === "Optimal" ? "ok" : "warn")}>
+                <span className="dot"></span>{res.status === "Optimal" ? "Rencana optimal" : "Perlu penyesuaian"}
+              </span>
+            </div>
+            <div className="dashboard-simulation-products">
+              {simulationRows.length > 0 ? simulationRows.map((row) => (
+                <div className="dashboard-simulation-product" key={row.id}>
+                  <span>{row.name}</span>
+                  <div className="dashboard-simulation-track" aria-hidden="true">
+                    <div style={{ width: `${(row.quantity / maxSimulationUnits) * 100}%` }} />
+                  </div>
+                  <strong>{row.quantity.toLocaleString("id-ID")} unit</strong>
+                </div>
+              )) : (
+                <div className="dashboard-simulation-empty">Data produk belum tersedia.</div>
+              )}
+            </div>
+            <div className="dashboard-simulation-summary">
+              <div><span>Total produksi</span><strong>{totalSimulationUnits.toLocaleString("id-ID")} unit</strong></div>
+              <div><span>Estimasi laba harian</span><strong>{rp(res.profit)}</strong></div>
+              <div><span>Kendala utama</span><strong>{res.bottleneck || "Belum ada"}</strong></div>
+            </div>
           </div>
         </div>
         <div className="card">

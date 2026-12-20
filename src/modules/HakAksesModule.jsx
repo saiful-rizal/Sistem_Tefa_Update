@@ -1,21 +1,25 @@
 import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
+import ConfirmModal from "../components/ConfirmModal.jsx";
+import ModalForm from "../components/ModalForm.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination } from "../components/TablePagination.jsx";
-import { PERMISSIONS, ROLES, USERS } from "../lib/roles.js";
+import { ROLES } from "../lib/roles.js";
 
-export default function HakAksesModule({ audit }) {
-  const [permSearch, setPermSearch] = useState("");
-  const [permGroup, setPermGroup] = useState("all");
+const emptyUserForm = () => ({ username: "", email: "", name: "", role: "utama", password: "", adminPassword: "" });
+
+export default function HakAksesModule({ audit, users = [], currentUsername, onCreateUser, onDeleteUser }) {
   const [auditSearch, setAuditSearch] = useState("");
   const [auditFilter, setAuditFilter] = useState("all");
   const [auditDateFrom, setAuditDateFrom] = useState("");
   const [auditDateTo, setAuditDateTo] = useState("");
-  const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
-  const tick = (v) => <span style={{ color: v ? "var(--green-text)" : "var(--faint)", fontWeight: 800 }}>{v ? "Ya" : "Tidak"}</span>;
-  const pq = permSearch.trim().toLowerCase();
-  const visiblePerms = PERMISSIONS.filter((p) => (permGroup === "all" || p.group === permGroup) && (!pq || `${p.label} ${p.group}`.toLowerCase().includes(pq)));
-  const visibleGroups = [...new Set(visiblePerms.map((p) => p.group))];
+  const [userForm, setUserForm] = useState(emptyUserForm);
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const closeAddUser = () => {
+    setAddUserOpen(false);
+    setUserForm(emptyUserForm());
+  };
   const aq = auditSearch.trim().toLowerCase();
   const visibleAudit = audit.filter((a) => {
     const matchF = auditFilter === "all" || (auditFilter === "denied" ? a.denied : !a.denied);
@@ -29,33 +33,57 @@ export default function HakAksesModule({ audit }) {
   return (
     <>
       <div className="card">
-        <div className="module-card-title"><div><h3>Matriks Hak Akses</h3><p>Pengecekan izin dilakukan di setiap tindakan, bukan sekadar menyembunyikan tombol.</p></div></div>
-        <TableToolbar
-          search={permSearch}
-          onSearch={setPermSearch}
-          placeholder="Cari nama fungsi atau grup..."
-          filter={permGroup}
-          onFilter={setPermGroup}
-          filterLabel="Grup"
-          filters={[{ value: "all", label: "Semua grup" }, ...groups.map((g) => ({ value: g, label: g }))]}
-          total={PERMISSIONS.length}
-          shown={visiblePerms.length}
-        />
-        <div className="data-table-wrap"><table className="data-table">
-          <thead><tr><th>Fungsi</th><th>Admin Utama</th><th>Admin Produksi</th><th>Kasir</th></tr></thead>
-          <tbody>
-            {visibleGroups.length === 0 && <tr><td colSpan={4} className="empty-cell">Tidak ada fungsi yang cocok.</td></tr>}
-            {visibleGroups.map((g) => (<React.Fragment key={g}><tr><td colSpan={4} style={{ background: "#F4F7FA", fontWeight: 800, fontSize: 11, letterSpacing: 1 }}>{g.toUpperCase()}</td></tr>
-            {visiblePerms.filter((p) => p.group === g).map((p) => (<tr key={p.id}><td>{p.label}</td><td>{tick(p.utama)}</td><td>{tick(p.produksi)}</td><td>{tick(p.kasir)}</td></tr>))}</React.Fragment>))}
-          </tbody>
-        </table></div>
-      </div>
-      <div className="module-grid two" style={{ gridTemplateColumns: "1fr 1.4fr" }}>
-        <div className="card">
-          <div className="module-card-title"><div><h3>Akun Demo Tersedia</h3><p>Klik Ganti Akun / Keluar di sidebar untuk mencoba peran lain.</p></div></div>
-          {USERS.map((u) => (<div className="setting-row" key={u.username}><div><strong>{u.name}</strong><span>{u.username}</span></div><span className="chip-status ok"><span className="dot"></span>{ROLES[u.role].label}</span></div>))}
+        <div className="module-card-title">
+          <div>
+            <h3>Kelola Akun Pengguna</h3>
+            <p>Akun Admin Utama permanen selalu tersedia. Tambahkan akun biasa sesuai peran dan hapus akun yang sudah tidak digunakan.</p>
+          </div>
+          <button type="button" className="primary-btn" onClick={() => setAddUserOpen(true)}>
+            <Icon name="plus" size={14} /> Tambah Akun
+          </button>
         </div>
-        <div className="card">
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <thead><tr><th>Nama</th><th>Username</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {users.length === 0 && <tr><td colSpan={6} className="empty-cell">Belum ada akun.</td></tr>}
+              {users.map((user) => {
+                const permanent = user.isPermanent || user.username === "admin.utama";
+                const isCurrent = user.username === currentUsername;
+                return (
+                  <tr key={user.username}>
+                    <td><b>{user.name}</b></td>
+                    <td>{user.username}</td>
+                    <td>{user.email || <span style={{ color: "var(--muted)" }}>Belum diatur</span>}</td>
+                    <td>{ROLES[user.role]?.label || user.role}</td>
+                    <td>
+                      <span className={"chip-status " + (permanent ? "ok" : "info")}>
+                        <span className="dot"></span>{permanent ? "Permanen • tidak dapat dihapus" : isCurrent ? "Sedang digunakan" : "Akun biasa"}
+                      </span>
+                    </td>
+                    <td>
+                      {permanent ? (
+                        <span style={{ color: "var(--muted)", fontSize: 12 }}>Terlindungi</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon-act danger"
+                          disabled={isCurrent}
+                          title={isCurrent ? "Akun yang sedang digunakan tidak dapat dihapus" : "Hapus akun"}
+                          onClick={() => setDeleteTarget(user)}
+                        >
+                          <Icon name="trash" size={13} /> Hapus
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="card">
           <div className="module-card-title"><div><h3>Log Aktivitas</h3><p>{audit.length} catatan terakhir, termasuk tindakan yang ditolak.</p></div><button type="button" className="pill" onClick={() => window.print()}><Icon name="download" size={13} /> Cetak</button></div>
           <TableToolbar
             search={auditSearch}
@@ -89,8 +117,63 @@ export default function HakAksesModule({ audit }) {
             onPageChange={auditPg.setPage}
             onPageSizeChange={auditPg.setPageSize}
           />
-        </div>
       </div>
+      {addUserOpen && (
+        <ModalForm
+          title="Tambah Akun Pengguna"
+          desc="Isi detail akun baru dan konfirmasi dengan kata sandi Admin Utama."
+          onClose={closeAddUser}
+          footer={(
+            <div className="modal-form-actions">
+              <button type="button" className="pill" onClick={closeAddUser}>Batal</button>
+              <button type="submit" form="add-user-form" className="primary-btn"><Icon name="plus" size={14} /> Tambah Akun</button>
+            </div>
+          )}
+        >
+          <form
+            id="add-user-form"
+            className="gudang-form add-user-form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (await onCreateUser(userForm)) closeAddUser();
+            }}
+          >
+            <div><label htmlFor="account-name">Nama pengguna</label><input id="account-name" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} required maxLength={120} /></div>
+            <div><label htmlFor="account-username">Username</label><input id="account-username" value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} required minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]+" autoComplete="username" /></div>
+            <div><label htmlFor="account-email">Email</label><input id="account-email" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required maxLength={191} autoComplete="email" /></div>
+            <div>
+              <label htmlFor="account-role">Peran</label>
+              <select id="account-role" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
+                {Object.values(ROLES).map((role) => <option key={role.id} value={role.id}>{role.label} (biasa)</option>)}
+              </select>
+            </div>
+            <div><label htmlFor="account-password">Kata sandi (min. 8 karakter)</label><input id="account-password" type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} required minLength={8} autoComplete="new-password" /></div>
+            <div><label htmlFor="account-admin-password">Konfirmasi sandi Admin Utama</label><input id="account-admin-password" type="password" value={userForm.adminPassword} onChange={(e) => setUserForm({ ...userForm, adminPassword: e.target.value })} required autoComplete="current-password" /></div>
+          </form>
+        </ModalForm>
+      )}
+      {deleteTarget && (
+        <ConfirmModal
+          title="Hapus Akun Pengguna?"
+          message="Akun ini tidak dapat digunakan untuk masuk lagi. Akun Admin Utama permanen dilindungi dan tidak bisa dihapus."
+          details={[
+            ["Nama", deleteTarget.name],
+            ["Username", deleteTarget.username],
+            ["Peran", ROLES[deleteTarget.role]?.label || deleteTarget.role],
+          ]}
+          tone="danger"
+          icon="trash"
+          confirmLabel="Ya, Hapus Akun"
+          onConfirm={async () => {
+            const username = deleteTarget.username;
+            if (await onDeleteUser(username, userForm.adminPassword)) {
+              setDeleteTarget(null);
+              setUserForm((current) => ({ ...current, adminPassword: "" }));
+            }
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </>
   );
 }

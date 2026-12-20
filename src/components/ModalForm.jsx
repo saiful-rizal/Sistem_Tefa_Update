@@ -9,11 +9,11 @@ function useEscape(onClose) {
   }, [onClose]);
 }
 
-export default function ModalForm({ title, desc, onClose, children, icon = "plus" }) {
+export default function ModalForm({ title, desc, onClose, children, footer, icon = "plus" }) {
   useEscape(onClose);
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="help-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="help-modal modal-form-dialog" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div className="modal-title-icon"><Icon name={icon} size={19} /></div>
           <div>
@@ -22,9 +22,9 @@ export default function ModalForm({ title, desc, onClose, children, icon = "plus
           </div>
           <button className="modal-close" onClick={onClose} aria-label="Tutup">×</button>
         </div>
-        <div style={{ padding: 20 }}>{children}</div>
-        <div className="modal-footer" style={{ margin: "4px -20px -20px", borderRadius: "0 0 18px 18px" }}>
-          <button type="button" className="pill" onClick={onClose}>Batal</button>
+        <div className="modal-form-body">{children}</div>
+        <div className="modal-footer">
+          {footer || <button type="button" className="pill" onClick={onClose}>Batal</button>}
         </div>
       </div>
     </div>

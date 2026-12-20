@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
-import { ROLES } from "../lib/roles.js";
+import TableToolbar from "../components/TableToolbar.jsx";
+import { PERMISSIONS, ROLES } from "../lib/roles.js";
 
 const ROLE_GUIDES = {
   utama: {
@@ -11,11 +12,13 @@ const ROLE_GUIDES = {
       ["02", "Setujui Rencana Bulanan", "Terbitkan rencana agar Admin Produksi mendapatkan perintah kerja harian.", "Perencanaan Modal"],
       ["03", "Tinjau Pengajuan Bahan", "Setujui atau tolak permintaan pembelian bahan baku dari dapur.", "Pengajuan Bahan"],
       ["04", "Pantau Penjualan & Laba", "Periksa rekap pemasukan Kasir POS dan laporan keuangan.", "Laporan"],
+      ["05", "Kelola Akun Pengguna", "Buka Hak Akses & Kelola Akun untuk menambah atau menghapus akun biasa. Akun admin.utama adalah akun permanen dan tidak dapat dihapus; perubahan akun perlu kata sandi Admin Utama.", "Hak Akses"],
     ],
     terms: [
       ["Optimal", "Semua batas modal, alat, SDM, dan pesanan terpenuhi dengan laba tertinggi."],
       ["Kendala Utama (Bottleneck)", "Sumber daya atau bahan yang paling cepat habis sehingga membatasi jumlah produksi."],
       ["HPP & Margin", "HPP adalah biaya produksi per unit; Margin adalah keuntungan bersih per unit terjual."],
+      ["Akun Admin Utama Permanen", "Username admin.utama adalah akun utama yang dilindungi dan tidak dapat dihapus. Admin Utama biasa, Admin Produksi, dan Kasir dapat dikelola sebagai akun biasa."],
     ],
   },
   produksi: {
@@ -51,7 +54,21 @@ const ROLE_GUIDES = {
 };
 
 export default function BantuanModule({ roleId = "utama", go }) {
+  const [permSearch, setPermSearch] = useState("");
+  const [permGroup, setPermGroup] = useState("all");
   const g = ROLE_GUIDES[roleId] || ROLE_GUIDES.produksi;
+  const groups = [...new Set(PERMISSIONS.map((permission) => permission.group))];
+  const query = permSearch.trim().toLowerCase();
+  const visiblePermissions = PERMISSIONS.filter((permission) =>
+    (permGroup === "all" || permission.group === permGroup) &&
+    (!query || `${permission.label} ${permission.group}`.toLowerCase().includes(query))
+  );
+  const visibleGroups = [...new Set(visiblePermissions.map((permission) => permission.group))];
+  const tick = (allowed) => (
+    <span style={{ color: allowed ? "var(--green-text)" : "var(--faint)", fontWeight: 800 }}>
+      {allowed ? "Ya" : "Tidak"}
+    </span>
+  );
   return (
     <>
       <div className="module-grid two">
@@ -67,6 +84,44 @@ export default function BantuanModule({ roleId = "utama", go }) {
                 {go && <button type="button" className="pill" onClick={() => go(x[3])}>Buka <Icon name="arrowR" size={13} /></button>}
               </div>
             ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="module-card-title">
+            <div><h3>Matriks Hak Akses</h3><p>Pengecekan izin dilakukan di setiap tindakan, bukan sekadar menyembunyikan tombol.</p></div>
+          </div>
+          <TableToolbar
+            search={permSearch}
+            onSearch={setPermSearch}
+            placeholder="Cari nama fungsi atau grup..."
+            filter={permGroup}
+            onFilter={setPermGroup}
+            filterLabel="Grup"
+            filters={[{ value: "all", label: "Semua grup" }, ...groups.map((group) => ({ value: group, label: group }))]}
+            total={PERMISSIONS.length}
+            shown={visiblePermissions.length}
+          />
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Fungsi</th><th>Admin Utama</th><th>Admin Produksi</th><th>Kasir</th></tr></thead>
+              <tbody>
+                {visibleGroups.length === 0 && <tr><td colSpan={4} className="empty-cell">Tidak ada fungsi yang cocok.</td></tr>}
+                {visibleGroups.map((group) => (
+                  <React.Fragment key={group}>
+                    <tr><td colSpan={4} style={{ background: "#F4F7FA", fontWeight: 800, fontSize: 11, letterSpacing: 1 }}>{group.toUpperCase()}</td></tr>
+                    {visiblePermissions.filter((permission) => permission.group === group).map((permission) => (
+                      <tr key={permission.id}>
+                        <td>{permission.label}</td>
+                        <td>{tick(permission.utama)}</td>
+                        <td>{tick(permission.produksi)}</td>
+                        <td>{tick(permission.kasir)}</td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 

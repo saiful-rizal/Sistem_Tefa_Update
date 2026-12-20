@@ -31,6 +31,13 @@ export const api = {
   bootstrap: () => request("/api/bootstrap"),
   login: (payload) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  createUser: (payload) =>
+    request("/api/users", { method: "POST", body: JSON.stringify(payload) }),
+  deleteUser: (username, payload) =>
+    request(`/api/users/${encodeURIComponent(username)}`, {
+      method: "DELETE",
+      body: JSON.stringify(payload),
+    }),
   saveSetting: (key, value) =>
     request(`/api/settings/${encodeURIComponent(key)}`, {
       method: "PUT",
@@ -127,6 +134,11 @@ export const api = {
         body: JSON.stringify(payload),
       }
     ),
+  restoreDeletedRecord: (id, payload) =>
+    request(`/api/delete-archive/${encodeURIComponent(id)}/restore`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   createAuditLog: (entry) =>
     request("/api/audit-logs", {
       method: "POST",

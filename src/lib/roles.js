@@ -28,7 +28,7 @@ export const PERMISSIONS = [
   { id: "master.edit", group: "Administrasi", label: "Mengubah produk & resep (harga jual, HPP, BOM, berat adonan)", utama: true, produksi: false, kasir: false },
   { id: "report.finance", group: "Administrasi", label: "Laporan keuangan & analitik laba", utama: true, produksi: false, kasir: false },
   { id: "audit.view", group: "Administrasi", label: "Melihat log aktivitas (audit) & matriks hak akses", utama: true, produksi: false, kasir: false },
-  { id: "data.delete.request", group: "Administrasi", label: "Mengajukan penghapusan data (butuh validasi Admin Utama)", utama: true, produksi: true, kasir: false },
+  { id: "data.delete.request", group: "Administrasi", label: "Mengajukan penghapusan data (butuh validasi Admin Utama)", utama: true, produksi: true, kasir: true },
   { id: "data.delete.validate", group: "Administrasi", label: "Memvalidasi permintaan hapus & menghapus data permanen", utama: true, produksi: false, kasir: false },
   { id: "settings.manage", group: "Administrasi", label: "Pengaturan sistem & reset data", utama: true, produksi: false, kasir: false },
   { id: "pos.sell", group: "Kasir", label: "Menjual lewat Kasir POS (Tunai, QRIS, Transfer) & mencetak struk", utama: false, produksi: false, kasir: true },
@@ -86,7 +86,7 @@ export const ROLES = {
     name: "Kasir",
     initials: "KR",
     tagline: "Front office: catat penjualan harian, terima pesanan pelanggan (QRIS/Transfer/Tunai), lihat stok roti siap jual.",
-    pages: ["Dashboard", "Kasir POS", "Riwayat Penjualan", "Stok Barang Jadi", "Pesanan", "Bahan Baku", "Notifikasi", "Bantuan", "Keluar"],
+    pages: ["Dashboard", "Kasir POS", "Riwayat Penjualan", "Stok Barang Jadi", "Pesanan", "Bahan Baku", "Validasi Hapus", "Notifikasi", "Bantuan", "Keluar"],
     duties: [
       "Menjual lewat Kasir POS: pilih produk, pilih pembayaran (Tunai, QRIS, Transfer), cetak struk.",
       "Menerima dan mencatat pesanan pelanggan dengan metode pembayaran QRIS, Transfer, atau Tunai.",
@@ -108,6 +108,7 @@ export const DEFAULT_ROLE = "produksi";
 
 export const USERS = [
   { username: "admin.utama", password: "utama123", role: "utama", name: "Admin Utama" },
+  { username: "admin.utama.biasa", password: "utama456", role: "utama", name: "Admin Utama (Biasa)" },
   { username: "admin.produksi", password: "produksi123", role: "produksi", name: "Admin Produksi" },
   { username: "kasir", password: "kasir123", role: "kasir", name: "Kasir" },
 ];

@@ -305,7 +305,7 @@ export default function ProductionProcessModule({
           title={canValidateDelete ? `Hapus Riwayat Batch ${deleteTarget.id}?` : `Ajukan Hapus Batch ${deleteTarget.id}?`}
           message={
             canValidateDelete
-              ? "Riwayat batch ini akan dihapus permanen."
+              ? "Riwayat batch dikeluarkan dari daftar aktif dan disimpan di arsip agar dapat dipulihkan."
               : "Data tidak akan langsung terhapus. Permintaan penghapusan akan dikirim ke Admin Utama untuk divalidasi."
           }
           details={[
@@ -313,11 +313,11 @@ export default function ProductionProcessModule({
             ["Produk", `${shortName(deleteTarget.productName)} (${deleteTarget.kg} kg)`],
             ["Status", (STATUS[deleteTarget.status] || STATUS.jalan)[1]],
           ]}
-          note={canValidateDelete ? "Tindakan ini tidak dapat dibatalkan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
+          note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
           tone="danger"
           icon="trash"
           requireReason={!canValidateDelete}
-          confirmLabel={canValidateDelete ? "Ya, Hapus Permanen" : "Kirim Permintaan Hapus"}
+          confirmLabel={canValidateDelete ? "Ya, Hapus & Arsipkan" : "Kirim Permintaan Hapus"}
           onConfirm={(reason) => {
             const target = deleteTarget;
             setDeleteTarget(null);

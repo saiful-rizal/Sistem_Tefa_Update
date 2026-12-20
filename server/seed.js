@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_PATH = path.resolve(__dirname, "../src/data/tefa-data.json");
 
 const TABLES_TO_RESET = [
+  "arsip_hapus_data",
   "permintaan_hapus_data",
   "log_aktivitas",
   "proses_produksi",

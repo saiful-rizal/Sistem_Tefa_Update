@@ -26,6 +26,8 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
   const [prodFilter, setProdFilter] = useState("all");
   const [bomSearch, setBomSearch] = useState("");
   const [bomFilter, setBomFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const lastSignal = useRef(0);
   const filteredProducts = products.filter((p) => {
     const q = prodSearch.trim().toLowerCase();
@@ -151,6 +153,10 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           search={prodSearch}
           onSearch={(v) => { setProdSearch(v); prodPg.resetPage(); }}
           placeholder="Cari nama atau kode produk..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); prodPg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); prodPg.resetPage(); }}
           filter={prodFilter}
           onFilter={(v) => { setProdFilter(v); prodPg.resetPage(); }}
           filterLabel="Masa Simpan"
@@ -206,6 +212,10 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           search={bomSearch}
           onSearch={(v) => { setBomSearch(v); bomPg.resetPage(); }}
           placeholder="Cari nama bahan pada resep (BOM)..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); bomPg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); bomPg.resetPage(); }}
           filter={bomFilter}
           onFilter={(v) => { setBomFilter(v); bomPg.resetPage(); }}
           filterLabel="Status"

@@ -116,9 +116,6 @@ export default function OptimasiModule({ res, products, materials = [], params =
               </tbody>
             </table>
           </div>
-          <div className="formula">
-            <b>Model PDF:</b> Max Z = Σ Mi·Xi &nbsp;•&nbsp; Σ HPPi·Xi ≤ modal &nbsp;•&nbsp; Σ tik·Xi ≤ Kk &nbsp;•&nbsp; Σ aij·Xi ≤ stok<sub>j</sub> &nbsp;•&nbsp; Dmin ≤ Xi ≤ Dmax
-          </div>
         </div>
         <div className="card">
           <div className="module-card-title">

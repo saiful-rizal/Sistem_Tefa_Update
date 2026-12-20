@@ -3,12 +3,13 @@ import Icon from "./Icon.jsx";
 
 const ROLE_HELP = {
   utama: {
-    subtitle: "4 langkah utama mengelola modal, bahan, dan produksi TEFA.",
+    subtitle: "5 langkah utama mengelola modal, akun, bahan, dan produksi TEFA.",
     steps: [
       ["1", "Atur modal & rencana bulanan", "Tentukan modal dan lihat rekomendasi produksi & belanja.", "Perencanaan Modal"],
       ["2", "Cek & setujui pengajuan bahan", "Setujui permintaan belanja dari tim produksi.", "Pengajuan Bahan"],
       ["3", "Pantau stok bahan baku", "Lihat bahan yang hampir habis dan tambah stok jika perlu.", "Bahan Baku"],
       ["4", "Lihat rekap penjualan & laba", "Pantau pemasukan kasir dan ringkasan keuangan.", "Laporan"],
+      ["5", "Kelola akun pengguna", "Akun admin.utama permanen; akun biasa dikelola dari menu Hak Akses.", "Hak Akses"],
     ],
   },
   produksi: {

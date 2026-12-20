@@ -50,7 +50,7 @@ const UTAMA_MENU = [
       { id: "Laporan Produksi", label: "Laporan Produksi", icon: "doc" },
       { id: "Master Data", label: "Produk & Resep", icon: "list" },
       { id: "Validasi Hapus", label: "Validasi Hapus Data", icon: "shield" },
-      { id: "Hak Akses", label: "Peran & Log Aktivitas", icon: "shield" },
+      { id: "Hak Akses", label: "Hak Akses & Kelola Akun", icon: "shield" },
       { id: "Pengaturan", label: "Pengaturan Sistem", icon: "gear" },
     ],
   },
@@ -100,6 +100,7 @@ const KASIR_MENU = [
   { id: "Pesanan", label: "Pesanan Pelanggan", icon: "receipt" },
   { id: "Riwayat Penjualan", label: "Riwayat Transaksi", icon: "history" },
   { id: "Bahan Baku", label: "Cek Bahan Gudang", icon: "box" },
+  { id: "Validasi Hapus", label: "Status Hapus Data", icon: "shield" },
 ];
 
 const BOTTOM = [

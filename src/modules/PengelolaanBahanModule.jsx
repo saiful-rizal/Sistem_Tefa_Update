@@ -14,6 +14,8 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   const [draft, setDraft] = useState({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [openAdd, setOpenAdd] = useState(false);
   const [editId, setEditId] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -82,6 +84,10 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
           search={q}
           onSearch={(v) => { setQ(v); pg.resetPage(); }}
           placeholder="Cari nama, kode, atau satuan bahan..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={statusFilter}
           onFilter={(v) => { setStatusFilter(v); pg.resetPage(); }}
           filterLabel="Status"

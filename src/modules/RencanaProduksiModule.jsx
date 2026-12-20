@@ -159,7 +159,7 @@ export default function RencanaProduksiModule({
       title={canValidateDelete ? "Hapus Catatan Realisasi?" : "Ajukan Hapus Catatan Realisasi?"}
       message={
         canValidateDelete
-          ? "Catatan realisasi produksi ini akan dihapus permanen."
+          ? "Catatan realisasi dikeluarkan dari daftar aktif dan disimpan di arsip agar dapat dipulihkan."
           : "Data tidak akan langsung terhapus. Permintaan penghapusan dikirim ke Admin Utama untuk divalidasi."
       }
       details={[
@@ -167,11 +167,11 @@ export default function RencanaProduksiModule({
         ["Hasil", products.map((product, index) => `${product.name} ${deleteTarget[`x${index + 1}`] || 0}`).join(", ")],
         ["Dicatat oleh", deleteTarget.by],
       ]}
-      note={canValidateDelete ? "Tindakan ini tidak dapat dibatalkan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
+      note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
       tone="danger"
       icon="trash"
       requireReason={!canValidateDelete}
-      confirmLabel={canValidateDelete ? "Ya, Hapus Permanen" : "Kirim Permintaan Hapus"}
+      confirmLabel={canValidateDelete ? "Ya, Hapus & Arsipkan" : "Kirim Permintaan Hapus"}
       onConfirm={(reason) => {
         const target = deleteTarget;
         setDeleteTarget(null);

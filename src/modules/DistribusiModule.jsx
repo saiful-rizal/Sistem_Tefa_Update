@@ -169,7 +169,7 @@ export default function DistribusiModule({
           title={canValidateDelete ? `Hapus Catatan Distribusi ${deleteTarget.id}?` : `Ajukan Hapus Distribusi ${deleteTarget.id}?`}
           message={
             canValidateDelete
-              ? "Catatan distribusi ini akan dihapus permanen dari riwayat."
+              ? "Catatan distribusi dikeluarkan dari daftar aktif dan disimpan di arsip agar dapat dipulihkan."
               : "Data tidak akan langsung terhapus. Permintaan penghapusan akan dikirim ke Admin Utama untuk divalidasi."
           }
           details={[
@@ -177,11 +177,11 @@ export default function DistribusiModule({
             ["Jumlah", `${fmtQty(deleteTarget.qty)} ${mat(deleteTarget.materialId).unit}`],
             ["Tanggal", deleteTarget.date],
           ]}
-          note={canValidateDelete ? "Tindakan ini tidak dapat dibatalkan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
+          note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
           tone="danger"
           icon="trash"
           requireReason={!canValidateDelete}
-          confirmLabel={canValidateDelete ? "Ya, Hapus Permanen" : "Kirim Permintaan Hapus"}
+          confirmLabel={canValidateDelete ? "Ya, Hapus & Arsipkan" : "Kirim Permintaan Hapus"}
           onConfirm={(reason) => {
             const target = deleteTarget;
             const m = mat(target.materialId);

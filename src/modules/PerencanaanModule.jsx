@@ -76,10 +76,6 @@ export default function PerencanaanModule({ demandCaps = {}, plan, params, setPa
             <div className="popup-summary-item"><span>Kapasitas Mixer</span><strong>{params.mixerJam} jam/hari</strong></div>
             <div className="popup-summary-item"><span>Kapasitas SDM</span><strong>{params.sdmJam} jam/hari</strong></div>
             <div className="popup-summary-item"><span>Pesanan Khusus Roti Manis</span><strong>{params.orderMin || 0} unit/siklus</strong></div>
-            <div className="popup-summary-item"><span>Batas Penjualan Nyata</span><strong>{params.useDemand ? "Aktif" : "Tidak aktif"}</strong></div>
-          </div>
-          <div className="formula" style={{ marginTop: 12 }}>
-            {hasRealDemand ? Object.values(demandCaps).filter(Boolean).map((c) => `${c.name} ≤ ${c.cap} pcs/siklus`).join(" • ") : "Pembatasan penjualan nyata aktif setelah ada catatan penjualan di menu Stok Barang Jadi."}
           </div>
           {plan.status !== "Optimal" && <div className="infeasible">{plan.reason}</div>}
           {plan.belanjaMelebihiModal && <div className="infeasible" style={{ background: "var(--amber-soft)", color: "var(--amber)" }}>Perkiraan belanja bahan baku melebihi modal bulanan. Tambah modal atau kurangi stok pengaman.</div>}
@@ -175,11 +171,6 @@ export default function PerencanaanModule({ demandCaps = {}, plan, params, setPa
                     />
                     Batasi produksi sesuai penjualan nyata
                   </label>
-                  <div className="formula" style={{ marginTop: 0 }}>
-                    {hasRealDemand
-                      ? Object.values(demandCaps).filter(Boolean).map((c) => `${c.name} ≤ ${c.cap} pcs/siklus`).join(" • ")
-                      : "Aktif setelah ada catatan penjualan di menu Stok Barang Jadi."}
-                  </div>
                 </>
               ),
             },

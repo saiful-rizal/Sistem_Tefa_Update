@@ -187,7 +187,7 @@ export default function OrdersCard({
           title={canValidateDelete ? `Hapus Pesanan ${deleteTarget.id}?` : `Ajukan Hapus Pesanan ${deleteTarget.id}?`}
           message={
             canValidateDelete
-              ? "Pesanan ini akan langsung dihapus permanen dari daftar."
+              ? "Pesanan dikeluarkan dari daftar aktif dan disimpan di arsip agar dapat dipulihkan."
               : "Data tidak akan langsung terhapus. Permintaan penghapusan akan dikirim ke Admin Utama untuk divalidasi terlebih dahulu."
           }
           details={[
@@ -196,11 +196,11 @@ export default function OrdersCard({
             ["Deadline", deleteTarget.deadline || "-"],
             ["Status", deleteTarget.status],
           ]}
-          note={canValidateDelete ? "Tindakan ini tidak dapat dibatalkan." : "Selama belum divalidasi Admin Utama, data pesanan tetap tersimpan di tabel."}
+          note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Selama belum divalidasi Admin Utama, data pesanan tetap tersimpan di tabel."}
           tone="danger"
           icon="trash"
           requireReason={!canValidateDelete}
-          confirmLabel={canValidateDelete ? "Ya, Hapus Permanen" : "Kirim Permintaan Hapus"}
+          confirmLabel={canValidateDelete ? "Ya, Hapus & Arsipkan" : "Kirim Permintaan Hapus"}
           onConfirm={(reason) => {
             const target = deleteTarget;
             setDeleteTarget(null);

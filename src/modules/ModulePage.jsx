@@ -44,7 +44,7 @@ const TITLES = {
   "Laporan Produksi": ["Laporan Hasil Produksi", "Perbandingan antara hasil produksi nyata di dapur dan target rencana bulanan."],
   Laporan: ["Laporan Keuangan", "Ringkasan proyeksi laba, nilai persediaan gudang, dan pemasukan nyata dari Kasir POS."],
   "Master Data": ["Produk & Resep", "Atur harga jual, HPP, waktu alat/SDM, dan takaran resep (BOM) tiap produk."],
-  "Validasi Hapus": ["Validasi Penghapusan Data", "Penghapusan data oleh Admin Produksi hanya berlaku permanen setelah divalidasi oleh Admin Utama."],
+  "Validasi Hapus": ["Validasi Penghapusan Data", "Admin Utama dapat menyetujui penghapusan, melihat siapa yang menghapus, dan memulihkan data dari arsip."],
   "Stok Barang Jadi": ["Stok Roti Siap Jual", "Pantau sisa roti siap jual, masa simpan kedaluwarsa, dan catat roti terbuang."],
   "Frekuensi Produksi": ["Jadwal Produksi 1x vs 2x Seminggu", "Bandingkan produksi sekali atau dua kali seminggu berdasarkan penjualan dan masa simpan roti."],
   "Hak Akses": ["Peran & Log Aktivitas", "Pembagian tugas Admin Utama, Admin Produksi, dan Kasir serta catatan aktivitas sistem."],
@@ -69,6 +69,9 @@ export default function ModulePage(props) {
     demandCaps, trx, posSummary, onCheckout, runs, onStartRun, onAdvanceRun, onCancelRun,
     notify, notifPrefs, setNotifPrefs,
     frekuensiOvr, onChangeFrekuensiOvr, peramalanCfg, onChangePeramalanCfg,
+    currentUser,
+    currentUsername, users, onCreateUser, onDeleteUser,
+    deletedRecords = [], onRestoreDelete,
     deleteRequests = [], pendingDeleteKeys = {}, canDeleteData = false, canValidateDelete = false, onRequestDelete, onValidateDelete,
   } = props;
   const go = (id) => setPage(id);
@@ -166,8 +169,25 @@ export default function ModulePage(props) {
       {page === "Riwayat Penjualan" && <RiwayatPenjualanModule trx={trx} products={products} />}
       {page === "Biaya & Kapasitas" && <BiayaKapasitasModule params={params} setParam={setParam} products={products} notify={notify} inputSignal={inputSignal} />}
       {page === "Frekuensi Produksi" && <FrekuensiModule stokJadi={stokJadi} products={products} params={params} setParam={setParam} notify={notify} inputSignal={inputSignal} ovrProp={frekuensiOvr} onChangeOvr={onChangeFrekuensiOvr} />}
-      {page === "Validasi Hapus" && <ValidasiHapusModule deleteRequests={deleteRequests} canValidate={canValidateDelete} onValidate={onValidateDelete} />}
-      {page === "Hak Akses" && <HakAksesModule audit={audit} />}
+      {page === "Validasi Hapus" && (
+        <ValidasiHapusModule
+          deleteRequests={deleteRequests}
+          deletedRecords={deletedRecords}
+          currentUser={currentUser}
+          canValidate={canValidateDelete}
+          onValidate={onValidateDelete}
+          onRestore={onRestoreDelete}
+        />
+      )}
+      {page === "Hak Akses" && (
+        <HakAksesModule
+          audit={audit}
+          users={users}
+          currentUsername={currentUsername}
+          onCreateUser={onCreateUser}
+          onDeleteUser={onDeleteUser}
+        />
+      )}
       {page === "Optimasi" && <OptimasiModule res={res} products={products} materials={materials} coverage={coverage} params={params} setParam={setParam} notify={notify} go={go} inputSignal={inputSignal} />}
       {page === "Bahan Baku" && (
         <GudangModule

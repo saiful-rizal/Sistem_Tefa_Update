@@ -15,6 +15,8 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
   const [updatedBanner, setUpdatedBanner] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const lastSignal = useRef(0);
   const filteredMaterials = materials.filter((m) => {
     const c = coverage[m.id] || { status: "Aman" };
@@ -165,6 +167,10 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
           search={search}
           onSearch={(v) => { setSearch(v); pg.resetPage(); }}
           placeholder="Cari nama, kode, atau satuan bahan..."
+          dateFrom={dateFrom}
+          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
+          dateTo={dateTo}
+          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={statusFilter}
           onFilter={(v) => { setStatusFilter(v); pg.resetPage(); }}
           filterLabel="Status"

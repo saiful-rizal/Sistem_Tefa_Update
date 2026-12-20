@@ -56,6 +56,17 @@ export async function ensureDatabaseAndSchema() {
     for (const stmt of statements) {
       await conn.query(stmt);
     }
+
+    const [emailColumns] = await conn.query("SHOW COLUMNS FROM pengguna LIKE 'email'");
+    if (emailColumns.length === 0) {
+      await conn.query("ALTER TABLE pengguna ADD COLUMN email VARCHAR(191) NULL AFTER username");
+    }
+    const [emailIndexes] = await conn.query(
+      "SHOW INDEX FROM pengguna WHERE Column_name = 'email' AND Non_unique = 0"
+    );
+    if (emailIndexes.length === 0) {
+      await conn.query("CREATE UNIQUE INDEX uq_pengguna_email ON pengguna (email)");
+    }
   } finally {
     await conn.end();
   }

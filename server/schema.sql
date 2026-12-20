@@ -7,10 +7,12 @@ USE tefabakery;
 CREATE TABLE IF NOT EXISTS pengguna (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(64) NOT NULL UNIQUE,
+  email VARCHAR(191) NULL,
   password_hash VARCHAR(255) NOT NULL,
   role VARCHAR(32) NOT NULL,
   name VARCHAR(120) NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_pengguna_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pengaturan_aplikasi (
@@ -225,4 +227,25 @@ CREATE TABLE IF NOT EXISTS permintaan_hapus_data (
   decided_at VARCHAR(40) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_permintaan_hapus_seq (seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS arsip_hapus_data (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  request_id VARCHAR(64) NULL,
+  target_type VARCHAR(32) NOT NULL,
+  target_label VARCHAR(64) NOT NULL,
+  target_id VARCHAR(64) NOT NULL,
+  summary TEXT,
+  reason TEXT,
+  requested_by VARCHAR(120) NOT NULL,
+  requested_role VARCHAR(64) NOT NULL,
+  deleted_by VARCHAR(120) NOT NULL,
+  deleted_at VARCHAR(40) NOT NULL,
+  data_json JSON NOT NULL,
+  restored_by VARCHAR(120) NULL,
+  restored_at VARCHAR(40) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_arsip_hapus_seq (seq),
+  KEY idx_arsip_hapus_target (target_type, target_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

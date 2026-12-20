@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api.js";
-import { DEFAULT_ROLE, ROLES, getRole, can } from "../lib/roles.js";
+import { DEFAULT_ROLE, ROLES, USERS, getRole, can } from "../lib/roles.js";
 import { createDemoData, initializeDemoData } from "../lib/demo-data.js";
 import {
   PRODUCTS_DEFAULT as PRODUCTS,
@@ -20,10 +20,17 @@ const DEFAULT_PERAMALAN_CFG = {
   safetyPct: 10,
   customDailyTotal: "",
 };
+const DEFAULT_USERS = USERS.map(({ username, name, role }) => ({
+  username,
+  name,
+  role,
+  isPermanent: username === "admin.utama",
+}));
 
 export function useTefaStore() {
   const [page, setPage] = useState("Dashboard");
   const [session, setSession] = useState(() => loadLocal("tefa-session", null));
+  const [users, setUsers] = useState(() => loadLocal("tefa-users", DEFAULT_USERS));
   const roleId = session && ROLES[session.role] ? session.role : DEFAULT_ROLE;
   const [params, setParams] = useState(() => ({ ...DEFAULTS, ...loadLocal("tefa-params", {}) }));
   const [products, setProducts] = useState(() => loadLocal("tefa-products", PRODUCTS));
@@ -49,6 +56,7 @@ export function useTefaStore() {
   const [runs, setRuns] = useState(() => loadLocal("tefa-runs", []));
   const [audit, setAudit] = useState(() => loadLocal("tefa-audit", []));
   const [deleteRequests, setDeleteRequests] = useState(() => loadLocal("tefa-delete-requests", []));
+  const [deletedRecords, setDeletedRecords] = useState(() => loadLocal("tefa-deleted-records", []));
   const [notifPrefs, setNotifPrefs] = useState(() => loadLocal("tefa-notif-prefs", DEFAULT_NOTIF_PREFS));
   const [frekuensiOvr, setFrekuensiOvr] = useState(() => loadLocal("tefa-frekuensi-ovr", {}));
   const [peramalanCfg, setPeramalanCfg] = useState(() => loadLocal("tefa-peramalan-cfg", DEFAULT_PERAMALAN_CFG));
@@ -86,6 +94,8 @@ export function useTefaStore() {
         if (Array.isArray(data.runs)) setRuns(data.runs);
         if (Array.isArray(data.audit)) setAudit(data.audit);
         if (Array.isArray(data.deleteRequests)) setDeleteRequests(data.deleteRequests);
+        if (Array.isArray(data.deletedRecords)) setDeletedRecords(data.deletedRecords);
+        if (Array.isArray(data.users)) setUsers(data.users);
         if (data.notifPrefs) setNotifPrefs(data.notifPrefs);
         if (data.frekuensiOvr) setFrekuensiOvr(data.frekuensiOvr);
         if (data.peramalanCfg) setPeramalanCfg(data.peramalanCfg);
@@ -123,6 +133,8 @@ export function useTefaStore() {
   useEffect(() => saveLocal("tefa-trx", trx), [trx]);
   useEffect(() => saveLocal("tefa-runs", runs), [runs]);
   useEffect(() => saveLocal("tefa-delete-requests", deleteRequests), [deleteRequests]);
+  useEffect(() => saveLocal("tefa-deleted-records", deletedRecords), [deletedRecords]);
+  useEffect(() => saveLocal("tefa-users", users), [users]);
   useEffect(() => saveLocal("tefa-session", session), [session]);
   useEffect(() => saveLocal("tefa-notif-prefs", notifPrefs), [notifPrefs]);
   useEffect(() => saveLocal("tefa-frekuensi-ovr", frekuensiOvr), [frekuensiOvr]);
@@ -158,6 +170,94 @@ export function useTefaStore() {
     return false;
   };
 
+  const createUser = async (values) => {
+    if (!guard("audit.view", "Pengelolaan akun hanya untuk Admin Utama.")) return false;
+    const username = String(values.username || "").trim().toLowerCase();
+    const email = String(values.email || "").trim().toLowerCase();
+    const name = String(values.name || "").trim();
+    const password = String(values.password || "");
+    if (!/^[a-z0-9._-]{3,32}$/.test(username) || username === "admin.utama") {
+      notify("Username harus 3–32 karakter dan tidak boleh memakai username akun permanen.", "error");
+      return false;
+    }
+    if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      notify("Masukkan alamat email yang valid (maksimal 191 karakter).", "error");
+      return false;
+    }
+    if (!name || name.length > 120 || !ROLES[values.role]) {
+      notify("Isi nama dan pilih peran akun yang valid.", "error");
+      return false;
+    }
+    if (password.length < 8) {
+      notify("Kata sandi harus memiliki minimal 8 karakter.", "error");
+      return false;
+    }
+    if (!values.adminPassword || !session || apiStatus !== "connected") {
+      notify("Koneksi server dan kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
+      return false;
+    }
+    if (users.some((user) =>
+      user.username.toLowerCase() === username ||
+      user.email?.toLowerCase() === email ||
+      user.username.toLowerCase() === email ||
+      user.email?.toLowerCase() === username
+    )) {
+      notify("Username atau email sudah digunakan.", "error");
+      return false;
+    }
+    let user;
+    try {
+      const result = await api.createUser({
+        username,
+        email,
+        name,
+        role: values.role,
+        password,
+        adminUsername: session.username,
+        adminPassword: values.adminPassword,
+      });
+      user = result.user;
+    } catch (error) {
+      notify(`Gagal menambahkan akun: ${error.message}`, "error");
+      return false;
+    }
+    setUsers((prev) => [user, ...prev]);
+    logAudit("Tambah akun pengguna", `${username} • ${getRole(values.role).label}`);
+    notify(`Akun ${name} ditambahkan.`);
+    return true;
+  };
+
+  const deleteUser = async (username, adminPassword) => {
+    if (!guard("audit.view", "Pengelolaan akun hanya untuk Admin Utama.")) return false;
+    const user = users.find((item) => item.username === username);
+    if (!user) {
+      notify("Akun tidak ditemukan.", "error");
+      return false;
+    }
+    if (user.isPermanent || username === "admin.utama") {
+      notify("Akun Admin Utama permanen tidak dapat dihapus.", "error");
+      return false;
+    }
+    if (session && session.username === username) {
+      notify("Akun yang sedang digunakan tidak dapat dihapus.", "error");
+      return false;
+    }
+    if (!adminPassword || !session || apiStatus !== "connected") {
+      notify("Koneksi server dan kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
+      return false;
+    }
+    try {
+      await api.deleteUser(username, { adminUsername: session.username, adminPassword });
+    } catch (error) {
+      notify(`Gagal menghapus akun: ${error.message}`, "error");
+      return false;
+    }
+    setUsers((prev) => prev.filter((item) => item.username !== username));
+    logAudit("Hapus akun pengguna", `${username} • ${getRole(user.role).label}`);
+    notify(`Akun ${user.name} dihapus.`);
+    return true;
+  };
+
   const setParam = (k, v) => {
     if (!guard("plan.simulate", "Parameter hanya dapat diubah Admin Utama.")) return;
     setParams((p) => ({ ...p, [k]: v }));
@@ -181,7 +281,7 @@ export function useTefaStore() {
     syncApi(() => api.saveSetting("peramalan_cfg", next), "Konfigurasi peramalan");
   };
 
-  const login = (u) => {
+  const login = async (u) => {
     const applyLogin = (userObj) => {
       setSession({ username: userObj.username, role: userObj.role, name: userObj.name });
       setPage(userObj.role === "kasir" ? "Kasir POS" : "Dashboard");
@@ -198,14 +298,33 @@ export function useTefaStore() {
       syncApi(() => api.createAuditLog(entry), "Audit login");
     };
 
-    if (apiStatus === "connected") {
-      api
-        .login({ username: u.username, demoMode: true })
-        .then((res) => applyLogin(res.user || u))
-        .catch((err) => notify("Gagal login ke server: " + err.message, "error"));
-      return;
+    if (apiStatus === "loading") {
+      notify("Sistem sedang memeriksa koneksi. Coba masuk kembali sebentar lagi.", "error");
+      return false;
     }
-    applyLogin(u);
+
+    if (apiStatus === "connected") {
+      try {
+        const result = await api.login({ username: u.username, password: u.password });
+        applyLogin(result.user || u);
+        return true;
+      } catch (error) {
+        notify("Gagal login ke server: " + error.message, "error");
+        return false;
+      }
+    }
+    const identifier = String(u.username || "").trim().toLowerCase();
+    const storedUser = USERS.find((user) =>
+      user.username.toLowerCase() === identifier ||
+      user.email?.toLowerCase() === identifier
+    );
+    const authenticatedUser = storedUser?.password === u.password ? storedUser : null;
+    if (!authenticatedUser) {
+      notify("Login akun baru membutuhkan koneksi ke server.", "error");
+      return false;
+    }
+    applyLogin(authenticatedUser);
+    return true;
   };
 
   const logout = () => {
@@ -235,6 +354,7 @@ export function useTefaStore() {
           setRuns(data.runs || []);
           setAudit(data.audit || []);
           setDeleteRequests(data.deleteRequests || []);
+          setDeletedRecords(data.deletedRecords || []);
           notify("Data simulasi, stok, produksi, penjualan, dan pesanan dikembalikan ke awal (MySQL).");
         })
         .catch((err) => notify("Gagal reset data MySQL: " + err.message, "error"));
@@ -250,6 +370,7 @@ export function useTefaStore() {
     setTrx(resetDemoData.transactions);
     setRuns([]);
     setDeleteRequests([]);
+    setDeletedRecords([]);
     setRequests(resetDemoData.requests);
     setParams(DEFAULTS);
     setMaterials(MATERIALS_DEFAULT);
@@ -261,6 +382,7 @@ export function useTefaStore() {
   return {
     page, setPage,
     session, roleId, role, who,
+    users, createUser, deleteUser,
     params, setParam,
     products, setProducts,
     materials, setMaterials,
@@ -276,6 +398,7 @@ export function useTefaStore() {
     runs, setRuns,
     audit,
     deleteRequests, setDeleteRequests,
+    deletedRecords, setDeletedRecords,
     notifPrefs, updateNotifPrefs,
     frekuensiOvr, updateFrekuensiOvr,
     peramalanCfg, updatePeramalanCfg,

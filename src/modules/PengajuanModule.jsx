@@ -310,7 +310,7 @@ export default function PengajuanModule({
           title={canValidateDelete ? "Hapus Pengajuan Bahan?" : "Ajukan Hapus Pengajuan Bahan?"}
           message={
             canValidateDelete
-              ? "Pengajuan ini akan dihapus permanen."
+              ? "Pengajuan dikeluarkan dari daftar aktif dan disimpan di arsip agar dapat dipulihkan."
               : "Data tidak akan langsung terhapus. Permintaan penghapusan dikirim ke Admin Utama untuk divalidasi."
           }
           details={[
@@ -318,11 +318,11 @@ export default function PengajuanModule({
             ["Jumlah", `${fmtQty(confirmModal.item.qty)} ${mat(confirmModal.item.materialId).unit}`],
             ["Status", confirmModal.item.status],
           ]}
-          note={canValidateDelete ? "Tindakan ini tidak dapat dibatalkan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
+          note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
           tone="danger"
           icon="trash"
           requireReason={!canValidateDelete}
-          confirmLabel={canValidateDelete ? "Ya, Hapus Permanen" : "Kirim Permintaan Hapus"}
+          confirmLabel={canValidateDelete ? "Ya, Hapus & Arsipkan" : "Kirim Permintaan Hapus"}
           onConfirm={(reason) => {
             const target = confirmModal.item;
             const m = mat(target.materialId);

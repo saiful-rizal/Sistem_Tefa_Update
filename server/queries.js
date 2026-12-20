@@ -27,6 +27,77 @@ const mapMaterial = (r) => ({
   shelfDays: Number(r.shelf_days),
 });
 
+function mapArchivedData(targetType, data) {
+  if (!data) return {};
+  if (targetType === "order") {
+    return {
+      id: data.id,
+      act: data.act,
+      productId: data.product_id || undefined,
+      emoji: data.emoji || "",
+      tint: data.tint || "#FDE8E8",
+      sub: data.sub,
+      deadline: data.deadline,
+      qty: Number(data.qty),
+      status: data.status,
+      st: data.st,
+      note: data.note || "",
+      paymentMethod: data.payment_method,
+      recordingMethod: data.recording_method,
+    };
+  }
+  if (targetType === "realisasi") {
+    return {
+      id: data.id,
+      date: data.report_date,
+      day: data.day_name,
+      ...parseJson(data.quantities_json, {}),
+      reject: Number(data.reject_qty),
+      note: data.note || "",
+      by: data.created_by,
+    };
+  }
+  if (targetType === "run") {
+    return {
+      id: data.id,
+      date: data.run_date,
+      productId: data.product_id,
+      productName: data.product_name,
+      kg: Number(data.kg),
+      units: Number(data.units),
+      startedAt: data.started_at,
+      finishedAt: data.finished_at || undefined,
+      current: Number(data.current_stage),
+      status: data.status,
+      by: data.started_by,
+      stages: parseJson(data.stages_json, []),
+    };
+  }
+  if (targetType === "log") {
+    return {
+      id: data.id,
+      date: data.log_date,
+      materialId: data.material_id,
+      type: data.type,
+      qty: Number(data.qty),
+      note: data.note || "",
+    };
+  }
+  if (targetType === "request") {
+    return {
+      id: data.id,
+      date: data.req_date,
+      by: data.requested_by,
+      materialId: data.material_id,
+      qty: Number(data.qty),
+      reason: data.reason || "-",
+      status: data.status,
+      decidedBy: data.decided_by || undefined,
+    };
+  }
+  return {};
+}
+
 export async function fetchBootstrapState() {
   const pool = getPool();
   const [
@@ -44,6 +115,8 @@ export async function fetchBootstrapState() {
     [runRows],
     [auditRows],
     [deleteRows],
+    [deletedRows],
+    [userRows],
   ] = await Promise.all([
     pool.query("SELECT setting_key, value_json FROM pengaturan_aplikasi"),
     pool.query("SELECT * FROM produk ORDER BY sort_order ASC, seq ASC"),
@@ -59,6 +132,8 @@ export async function fetchBootstrapState() {
     pool.query("SELECT * FROM proses_produksi ORDER BY seq DESC LIMIT 200"),
     pool.query("SELECT * FROM log_aktivitas ORDER BY seq DESC LIMIT 200"),
     pool.query("SELECT * FROM permintaan_hapus_data ORDER BY seq DESC LIMIT 200"),
+    pool.query("SELECT * FROM arsip_hapus_data ORDER BY seq DESC LIMIT 500"),
+    pool.query("SELECT username, email, name, role FROM pengguna ORDER BY (username = 'admin.utama') DESC, name ASC"),
   ]);
 
   const settings = Object.fromEntries(
@@ -192,6 +267,29 @@ export async function fetchBootstrapState() {
       status: r.status,
       decidedBy: r.decided_by || null,
       decidedAt: r.decided_at || null,
+    })),
+    deletedRecords: deletedRows.map((r) => ({
+      id: r.id,
+      requestId: r.request_id || null,
+      targetType: r.target_type,
+      targetLabel: r.target_label,
+      targetId: r.target_id,
+      summary: r.summary || "",
+      reason: r.reason || "",
+      requestedBy: r.requested_by,
+      requestedRole: r.requested_role,
+      deletedBy: r.deleted_by,
+      deletedAt: r.deleted_at,
+      data: mapArchivedData(r.target_type, parseJson(r.data_json, {})),
+      restoredBy: r.restored_by || null,
+      restoredAt: r.restored_at || null,
+    })),
+    users: userRows.map((r) => ({
+      username: r.username,
+      email: r.email,
+      name: r.name,
+      role: r.role,
+      isPermanent: r.username === "admin.utama",
     })),
   };
 }

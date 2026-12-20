@@ -14,6 +14,19 @@ export const DELETE_TARGET_TABLES = {
   request: "pengajuan_bahan",
 };
 
+export const DELETE_TARGET_COLUMNS = {
+  order: ["id", "act", "product_id", "emoji", "tint", "sub", "deadline", "qty", "status", "st", "note", "payment_method", "recording_method", "created_at"],
+  realisasi: ["id", "report_date", "day_name", "quantities_json", "reject_qty", "note", "created_by", "created_at"],
+  run: ["id", "run_date", "product_id", "product_name", "kg", "units", "started_at", "finished_at", "current_stage", "status", "started_by", "stages_json", "created_at"],
+  log: ["id", "log_date", "material_id", "type", "qty", "note", "created_at"],
+  request: ["id", "req_date", "requested_by", "material_id", "qty", "reason", "status", "decided_by", "created_at"],
+};
+
+export const DELETE_TARGET_JSON_COLUMNS = {
+  realisasi: ["quantities_json"],
+  run: ["stages_json"],
+};
+
 export async function upsertSetting(conn, key, value) {
   await conn.query(
     `INSERT INTO pengaturan_aplikasi (setting_key, value_json)

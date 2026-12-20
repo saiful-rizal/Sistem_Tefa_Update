@@ -40,10 +40,10 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const {
-    page, setPage, session, roleId, role, who,
+    page, setPage, session, roleId, role, who, users, createUser, deleteUser,
     params, setParam, products, materials, logs, orders, approved,
     realisasi, requests, batches, sales, waste, trx, runs, audit,
-    deleteRequests, notifPrefs, updateNotifPrefs,
+    deleteRequests, deletedRecords, notifPrefs, updateNotifPrefs,
     frekuensiOvr, updateFrekuensiOvr, peramalanCfg, updatePeramalanCfg,
     apiStatus, toast, setToast, notify, guard, logAudit, login, logout, reset,
   } = store;
@@ -218,7 +218,11 @@ export default function App() {
             notify={notify} notifPrefs={notifPrefs} setNotifPrefs={updateNotifPrefs}
             frekuensiOvr={frekuensiOvr} onChangeFrekuensiOvr={updateFrekuensiOvr}
             peramalanCfg={peramalanCfg} onChangePeramalanCfg={updatePeramalanCfg}
+            currentUser={who}
+            currentUsername={session.username}
+            users={users} onCreateUser={createUser} onDeleteUser={deleteUser}
             deleteRequests={deleteRequests} pendingDeleteKeys={pendingDeleteKeys}
+            deletedRecords={deletedRecords} onRestoreDelete={salesAct.restoreDeletedRecord}
             canDeleteData={canDeleteData} canValidateDelete={canValidateDelete}
             onRequestDelete={salesAct.requestOrDelete} onValidateDelete={salesAct.validateDeleteRequest}
           />
@@ -241,7 +245,7 @@ export default function App() {
           title={`Keluar dari akun ${role.label}?`}
           message="Pastikan seluruh transaksi dan input data yang sedang dikerjakan sudah tersimpan."
           details={[["Pengguna aktif", who], ["Peran", role.label]]}
-          note={apiStatus === "connected" ? "Semua data tersimpan otomatis di database MySQL." : "Semua data tersimpan otomatis di browser perangkat ini."}
+          note={apiStatus === "connected" ? "Semua data tersimpan otomatis." : "Semua data tersimpan otomatis di browser perangkat ini."}
           tone="warn" icon="logout" confirmLabel="Ya, Keluar Akun" cancelLabel="Tetap di Sini"
           onConfirm={confirmLogout} onCancel={() => setLogoutConfirmOpen(false)}
         />

@@ -3,6 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import { rp } from "../lib/format.js";
 import { PAY_METHODS, summarize, hhmm, ymd } from "../lib/pos.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 function FakeQR({ seed }) {
   const n = 21;
@@ -229,7 +230,7 @@ export default function KasirPOSModule({ products, trx, stokJadi, onCheckout, ca
           <div><h3>Transaksi Hari Ini</h3><p>{todayTrx.length} transaksi tercatat otomatis setelah pembayaran berhasil.</p></div>
           <button type="button" className="pill" onClick={() => go("Riwayat Penjualan")}>Lihat Semua Riwayat</button>
         </div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Jam</th><th>No. transaksi</th><th>Barang</th><th>Total</th><th>Metode</th><th>Kasir</th></tr></thead>
           <tbody>
             {todayTrx.length === 0 && <tr><td colSpan={6} className="empty-cell">Belum ada transaksi hari ini.</td></tr>}
@@ -244,7 +245,7 @@ export default function KasirPOSModule({ products, trx, stokJadi, onCheckout, ca
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       {confirmPay && (

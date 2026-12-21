@@ -3,7 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 import { dayNameID } from "../lib/optimasi-lp.js";
 
@@ -98,7 +98,7 @@ export default function RencanaProduksiModule({
           total={rows.length}
           shown={filteredRows.length}
         />
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table" style={{ minWidth: 0 }}>
             <thead>
               <tr>
@@ -141,7 +141,7 @@ export default function RencanaProduksiModule({
               })}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={safePage}
           totalPages={totalPages}
@@ -375,7 +375,7 @@ export default function RencanaProduksiModule({
                 total={allNeedRows.length}
                 shown={filteredMat.length}
               />
-              <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+              <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
                 <thead><tr><th>Bahan</th><th>Dibutuhkan</th><th>Stok Gudang</th></tr></thead>
                 <tbody>
                   {pagedMat.length === 0 && (
@@ -389,7 +389,7 @@ export default function RencanaProduksiModule({
                     </tr>
                   ))}
                 </tbody>
-              </table></div>
+              </table></PaginatedTable>
               <TablePagination
                 page={safeMatPage}
                 totalPages={totalMatPages}

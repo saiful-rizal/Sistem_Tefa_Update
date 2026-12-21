@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { shelfOf } from "../lib/stokjadi.js";
 
@@ -39,7 +39,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
     const matchQ = !q || `${p.name} ${p.id}`.toLowerCase().includes(q);
     return matchF && matchQ;
   });
-  const prodPg = usePagination(filteredProducts, 5);
+  const prodPg = usePagination(filteredProducts, 100);
   const filteredBomMats = materials.filter((m) => {
     const q = bomSearch.trim().toLowerCase();
     const isUsed = products.some((p) => (p.bom[m.id] || 0) > 0);
@@ -50,7 +50,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
     const matchQ = !q || `${m.name} ${m.id} ${m.unit || ""}`.toLowerCase().includes(q);
     return matchF && matchQ;
   });
-  const bomPg = usePagination(filteredBomMats, 5);
+  const bomPg = usePagination(filteredBomMats, 100);
 
   useEffect(() => {
     if (inputSignal > 0 && inputSignal !== lastSignal.current) {
@@ -168,7 +168,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           total={products.length}
           shown={filteredProducts.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Produk</th><th>Harga Jual</th><th>HPP</th><th>Margin</th><th>Oven</th><th>Mixer</th><th>SDM</th><th>Maks/Siklus</th><th>Tahan</th><th>Aksi</th></tr></thead>
           <tbody>
             {prodPg.paged.length === 0 && <tr><td colSpan={10} className="empty-cell">Tidak ada produk yang cocok.</td></tr>}
@@ -187,7 +187,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
               </td>
             </tr>))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={prodPg.page}
           totalPages={prodPg.totalPages}
@@ -227,7 +227,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
           total={materials.length}
           shown={filteredBomMats.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Bahan</th>{products.map((p) => <th key={p.id}>{p.name}</th>)}</tr></thead>
           <tbody>
             {bomPg.paged.length === 0 && <tr><td colSpan={products.length + 1} className="empty-cell">Tidak ada bahan yang cocok.</td></tr>}
@@ -240,7 +240,7 @@ export default function MasterDataModule({ products, materials, onProduct, onBom
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={bomPg.page}
           totalPages={bomPg.totalPages}

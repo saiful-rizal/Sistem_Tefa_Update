@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 
 export default function RiwayatMutasiModule({
@@ -39,7 +39,7 @@ export default function RiwayatMutasiModule({
       return b.date.localeCompare(a.date);
     });
   const cnt = (t) => logs.filter((l) => l.type === t).length;
-  const pg = usePagination(rows, 10);
+  const pg = usePagination(rows, 100);
   return (
     <>
       <div className="module-grid four">
@@ -82,7 +82,7 @@ export default function RiwayatMutasiModule({
           total={logs.length}
           shown={rows.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
           <tbody>{pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 6 : 5} className="empty-cell">Tidak ada mutasi.</td></tr>}
             {pg.paged.map((l) => {
@@ -108,7 +108,7 @@ export default function RiwayatMutasiModule({
                 </tr>
               );
             })}</tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

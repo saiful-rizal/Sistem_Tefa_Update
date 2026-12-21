@@ -3,7 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function PengajuanModule({
@@ -50,7 +50,7 @@ export default function PengajuanModule({
       if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
       return b.date.localeCompare(a.date);
     });
-  const pg = usePagination(filteredReq, 5);
+  const pg = usePagination(filteredReq, 100);
 
   const mat = (id) => materials.find((m) => m.id === id) || { name: id, unit: "", price: 0, stock: 0 };
   const st = { Menunggu: "warn", Disetujui: "ok", Diterima: "ok", Ditolak: "err" };
@@ -152,7 +152,7 @@ export default function PengajuanModule({
           total={requests.length}
           shown={filteredReq.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th>{canFinance && <th>Estimasi Biaya</th>}<th>Pengaju</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody>{pg.paged.length === 0 && <tr><td colSpan={canFinance ? 8 : 7} className="empty-cell">{requests.length === 0 ? "Belum ada pengajuan." : "Tidak ada pengajuan yang cocok."}</td></tr>}
             {pg.paged.map((r) => {
@@ -191,7 +191,7 @@ export default function PengajuanModule({
                 </tr>
               );
             })}</tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

@@ -11,6 +11,7 @@ import { rp, fmtQty, fmtJam, fmtJamKerja } from "../lib/format.js";
 import { solveMILP, stockStatusClass } from "../lib/optimasi-lp.js";
 import { can } from "../lib/roles.js";
 import { localYmd } from "../lib/stokjadi.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 const statusOf = (c) =>
   c.expiredQty > 0
@@ -229,7 +230,7 @@ export default function Dashboard({
                 <Icon name="wallet" size={15} /> Kasir POS
               </button>
             </div>
-            <div className="data-table-wrap">
+            <PaginatedTable>
               <table className="data-table" style={{ minWidth: 0 }}>
                 <thead><tr><th>Produk</th><th>Siap jual</th><th>Status</th></tr></thead>
                 <tbody>
@@ -246,7 +247,7 @@ export default function Dashboard({
                   })}
                 </tbody>
               </table>
-            </div>
+            </PaginatedTable>
           </section>
 
           <section className="card">
@@ -257,7 +258,7 @@ export default function Dashboard({
               </div>
               <button type="button" className="pill" onClick={() => go("Riwayat Penjualan")}>Semua</button>
             </div>
-            <div className="data-table-wrap">
+            <PaginatedTable>
               <table className="data-table" style={{ minWidth: 0 }}>
                 <thead><tr><th>No. Transaksi</th><th>Total</th><th>Metode</th></tr></thead>
                 <tbody>
@@ -271,7 +272,7 @@ export default function Dashboard({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </PaginatedTable>
           </section>
         </div>
 
@@ -508,7 +509,7 @@ export default function Dashboard({
             <button type="button" className="pill" onClick={goGudang}>Buka Gudang <Icon name="arrowR" size={13} /></button>
           </div>
         </div>
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead><tr><th>Bahan</th><th>Sisa Stok</th><th>Pakai / Hari</th><th>Tahan</th><th>Status</th><th>Saran Beli (7 Hari)</th></tr></thead>
             <tbody>
@@ -533,7 +534,7 @@ export default function Dashboard({
               })}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
       </div>
 
       <section className="row param" id="parameter">

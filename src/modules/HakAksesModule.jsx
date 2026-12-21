@@ -3,7 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import ModalForm from "../components/ModalForm.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { ROLES } from "../lib/roles.js";
 
 const emptyUserForm = () => ({ username: "", email: "", name: "", role: "utama", password: "", adminPassword: "" });
@@ -29,7 +29,7 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
     const matchQ = !aq || `${a.user} ${a.role} ${a.action} ${a.detail || ""}`.toLowerCase().includes(aq);
     return matchF && matchFrom && matchTo && matchQ;
   });
-  const auditPg = usePagination(visibleAudit, 10);
+  const auditPg = usePagination(visibleAudit, 100);
   return (
     <>
       <div className="card">
@@ -42,7 +42,7 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
             <Icon name="plus" size={14} /> Tambah Akun
           </button>
         </div>
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead><tr><th>Nama</th><th>Username</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -81,7 +81,7 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
               })}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
       </div>
       <div className="card">
           <div className="module-card-title"><div><h3>Log Aktivitas</h3><p>{audit.length} catatan terakhir, termasuk tindakan yang ditolak.</p></div><button type="button" className="pill" onClick={() => window.print()}><Icon name="download" size={13} /> Cetak</button></div>
@@ -104,11 +104,11 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
             total={audit.length}
             shown={visibleAudit.length}
           />
-          <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+          <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
             <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th></tr></thead>
             <tbody>{auditPg.paged.length === 0 && <tr><td colSpan={3} className="empty-cell">{audit.length === 0 ? "Belum ada aktivitas." : "Tidak ada log yang cocok."}</td></tr>}
               {auditPg.paged.map((a) => (<tr key={a.id}><td style={{ whiteSpace: "nowrap" }}>{new Date(a.ts).toLocaleString("id-ID")}</td><td>{a.user}<small style={{ display: "block", color: "var(--muted)" }}>{a.role}</small></td><td><b style={a.denied ? { color: "var(--red)" } : null}>{a.action}</b><small style={{ display: "block", color: "var(--muted)" }}>{a.detail}</small></td></tr>))}</tbody>
-          </table></div>
+          </table></PaginatedTable>
           <TablePagination
             page={auditPg.page}
             totalPages={auditPg.totalPages}

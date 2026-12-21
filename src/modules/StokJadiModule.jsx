@@ -3,7 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp } from "../lib/format.js";
 
 const statusOf = (c) =>
@@ -45,7 +45,7 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
     const matchTo = !batchDateTo || b.date <= batchDateTo;
     return matchQ && matchF && matchFrom && matchTo;
   });
-  const batchPg = usePagination(filteredBatches, 5);
+  const batchPg = usePagination(filteredBatches, 100);
   const filteredSales = sales.filter((s) => {
     const q = salesSearch.trim().toLowerCase();
     const pName = (products.find((p) => p.id === s.productId) || {}).name || "";
@@ -55,7 +55,7 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
     const matchQ = !q || `${s.date} ${pName} ${s.by || ""}`.toLowerCase().includes(q);
     return matchF && matchFrom && matchTo && matchQ;
   });
-  const salesPg = usePagination(filteredSales, 5);
+  const salesPg = usePagination(filteredSales, 100);
   const wasteMonth = waste.filter((w) => w.date.slice(0, 7) === new Date().toISOString().slice(0, 7));
   const todaySales = sales.filter((s) => s.date === new Date().toISOString().slice(0, 10));
   const todaySold = todaySales.reduce((s, x) => s + x.qty, 0);
@@ -120,12 +120,12 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
 
           <div className="card">
             <div className="module-card-title"><div><h3>Riwayat Penjualan Terbaru</h3><p>10 catatan penjualan terakhir.</p></div></div>
-            <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+            <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
               <thead><tr><th>Tanggal</th><th>Produk</th><th>Terjual</th><th>Kasir</th></tr></thead>
               <tbody>{sales.length === 0 && <tr><td colSpan={4} className="empty-cell">Belum ada penjualan.</td></tr>}
                 {sales.slice(0, 10).map((s) => (<tr key={s.id}><td>{s.date}</td><td>{(products.find((p) => p.id === s.productId) || {}).name}</td><td><b>{s.qty} pcs</b></td><td>{s.by}</td></tr>))}
               </tbody>
-            </table></div>
+            </table></PaginatedTable>
           </div>
         </div>
       </>
@@ -221,13 +221,13 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
           total={all.length}
           shown={filteredBatches.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Produk</th><th>Tanggal Produksi</th><th>Sisa</th><th>Umur</th><th>Batas Jual</th><th>Status</th></tr></thead>
           <tbody>{batchPg.paged.length === 0 && <tr><td colSpan={6} className="empty-cell">{all.length === 0 ? "Belum ada stok jadi. Stok bertambah otomatis setelah batch produksi selesai." : "Tidak ada batch yang cocok."}</td></tr>}
             {batchPg.paged.map((b) => (<tr key={b.id}><td><b>{b.product.name}</b></td><td>{b.date}</td><td>{b.remaining} pcs</td><td>{b.age} hari</td><td>{b.expired ? "lewat" : b.left === 0 ? "hari ini" : `${b.left} hari lagi`}</td>
               <td><span className={"chip-status " + (b.expired ? "err" : b.left <= 1 ? "warn" : "ok")}><span className="dot"></span>{b.expired ? "Kedaluwarsa" : b.left <= 1 ? "Segera jual" : "Aman"}</span></td></tr>))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={batchPg.page}
           totalPages={batchPg.totalPages}
@@ -255,12 +255,12 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
           total={sales.length}
           shown={filteredSales.length}
         />
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Tanggal</th><th>Produk</th><th>Terjual</th><th>Dicatat oleh</th></tr></thead>
           <tbody>{salesPg.paged.length === 0 && <tr><td colSpan={4} className="empty-cell">{sales.length === 0 ? "Belum ada penjualan." : "Tidak ada data yang cocok."}</td></tr>}
             {salesPg.paged.map((s) => (<tr key={s.id}><td>{s.date}</td><td>{(products.find((p) => p.id === s.productId) || {}).name}</td><td><b>{s.qty} pcs</b></td><td>{s.by}</td></tr>))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={salesPg.page}
           totalPages={salesPg.totalPages}

@@ -3,7 +3,7 @@ import Icon from "../components/Icon.jsx";
 import { StockStepModal } from "../components/QuickAdd.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 
 export default function DistribusiModule({
@@ -42,7 +42,7 @@ export default function DistribusiModule({
       if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
       return b.date.localeCompare(a.date);
     });
-  const pg = usePagination(filteredDist, 5);
+  const pg = usePagination(filteredDist, 100);
 
   useEffect(() => {
     if (inputSignal > 0 && inputSignal !== lastSignal.current) {
@@ -123,7 +123,7 @@ export default function DistribusiModule({
           total={distributions.length}
           shown={filteredDist.length}
         />
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
             <tbody>
@@ -153,7 +153,7 @@ export default function DistribusiModule({
               })}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

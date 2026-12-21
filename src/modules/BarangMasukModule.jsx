@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 
 export default function BarangMasukModule({ materials, logs, plan, onAddLog, inputSignal = 0 }) {
@@ -35,7 +35,7 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
       if (sort === "qty_asc") return Number(a.qty) - Number(b.qty);
       return b.date.localeCompare(a.date);
     });
-  const pg = usePagination(filteredMasuk, 5);
+  const pg = usePagination(filteredMasuk, 100);
   const saran = (plan && plan.shopping ? plan.shopping : []).filter((s) => s.buy > 0);
 
   const openBlank = () => {
@@ -108,11 +108,11 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
           total={masuk.length}
           shown={filteredMasuk.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th></tr></thead>
           <tbody>{pg.paged.length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--faint)" }}>{masuk.length === 0 ? "Belum ada barang masuk." : "Tidak ada data yang cocok."}</td></tr>}
             {pg.paged.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>Masuk {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.note}</td></tr>))}</tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

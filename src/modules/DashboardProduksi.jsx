@@ -8,6 +8,7 @@ import { fmtQty } from "../lib/format.js";
 import { dayNameID, stockStatusClass } from "../lib/optimasi-lp.js";
 import { PRODUCTION_PROCESS } from "../lib/roles.js";
 import { capacityOf } from "../lib/pos.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 export default function DashboardProduksi({
   stokJadi,
@@ -187,7 +188,7 @@ export default function DashboardProduksi({
             </div>
             <button type="button" className="pill" onClick={() => go("Bahan Baku")}>Detail</button>
           </div>
-          <div className="data-table-wrap">
+          <PaginatedTable>
             <table className="data-table" style={{ minWidth: 0 }}>
               <thead><tr><th>Bahan</th><th>Stok</th><th>Status</th></tr></thead>
               <tbody>
@@ -203,7 +204,7 @@ export default function DashboardProduksi({
                 })}
               </tbody>
             </table>
-          </div>
+          </PaginatedTable>
         </div>
       </div>
 

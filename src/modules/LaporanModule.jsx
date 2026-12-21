@@ -2,6 +2,7 @@ import React from "react";
 import Icon from "../components/Icon.jsx";
 import { rp } from "../lib/format.js";
 import { PAY_METHODS } from "../lib/pos.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 function downloadCsv(filename, rows) {
   const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -51,7 +52,7 @@ export default function LaporanModule({ res, materials = [], stockValue, trx = [
           <div className="module-card-title">
             <div><h3>Pemasukan Nyata Kasir POS</h3><p>Total penjualan yang benar-benar tercatat dari Kasir ({pos.count} transaksi).</p></div>
           </div>
-          <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+          <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
             <thead><tr><th>Metode Pembayaran</th><th>Transaksi</th><th>Total Pemasukan</th></tr></thead>
             <tbody>
               {PAY_METHODS.map((m) => (
@@ -63,7 +64,7 @@ export default function LaporanModule({ res, materials = [], stockValue, trx = [
               ))}
               <tr><td><b>Total Keseluruhan</b></td><td><b>{pos.count}</b></td><td><b>{rp(pos.total)}</b></td></tr>
             </tbody>
-          </table></div>
+          </table></PaginatedTable>
         </div>
 
         <div className="card">

@@ -5,6 +5,7 @@ import StepModal from "../components/StepModal.jsx";
 import { rp } from "../lib/format.js";
 import { CAPACITY_RULES } from "../lib/roles.js";
 import { COST_SPLIT, capacityOf, productionDaysOfMonth, dayName, ymd } from "../lib/pos.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 const MODES = [
   { id: "rutin", title: "Rutin 10–15 kg", desc: "Produksi terjadwal Senin & Kamis dengan adonan 10 sampai 15 kg per hari." },
@@ -149,7 +150,7 @@ export default function BiayaKapasitasModule({ params, setParam, products, notif
 
       <section className="card">
         <div className="module-card-title"><div><h3>Jadwal & anggaran per hari produksi</h3><p>Anggaran modal harian dibagi sesuai persentase biaya. Hari ini ditandai.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Tanggal</th><th>Hari</th><th>Kapasitas</th>{split.map((c) => <th key={c.key}>{c.label} ({c.pct}%)</th>)}<th>Total</th></tr></thead>
           <tbody>
             {days.length === 0 && <tr><td colSpan={8} className="empty-cell">Tidak ada hari produksi bulan ini.</td></tr>}
@@ -164,30 +165,30 @@ export default function BiayaKapasitasModule({ params, setParam, products, notif
               );
             })}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       <section className="card">
         <div className="module-card-title"><div><h3>Biaya resep per produk</h3><p>HPP tiap produk dibagi dengan persentase yang sama. Ubah HPP di menu Produk & Resep.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Produk</th><th>Harga jual</th><th>HPP</th>{split.map((c) => <th key={c.key}>{c.label}</th>)}<th>Margin</th></tr></thead>
           <tbody>{products.map((p) => (
             <tr key={p.id}><td><b>{p.name.replace("Roti Kering ", "Kue Kering ")}</b></td><td>{rp(p.price)}</td><td>{rp(p.hpp)}</td>
               {split.map((c) => <td key={c.key}>{rp((p.hpp * c.pct) / 100)}</td>)}
               <td><b>{p.price > 0 ? Math.round(((p.price - p.hpp) / p.price) * 100) : 0}%</b></td></tr>
           ))}</tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       <section className="card">
         <div className="module-card-title"><div><h3>Perbandingan dua mode kapasitas</h3><p>Pada modal {rp(modal)} yang sama.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Mode</th><th>Kg per hari</th><th>Kg per bulan</th><th>Biaya per kg</th></tr></thead>
           <tbody>
             <tr className={cap.mode === "rutin" ? "row-today" : ""}><td><b>Rutin</b></td><td>{Number(params.kgBatch) || CAPACITY_RULES.routineKgMin} kg</td><td>{rutinKg} kg</td><td>{rutinKg ? rp(modal / rutinKg) : "-"}</td></tr>
             <tr className={cap.mode === "penuh" ? "row-today" : ""}><td><b>Penuh</b></td><td>{CAPACITY_RULES.fullKg} kg</td><td>{penuhKg} kg</td><td>{penuhKg ? rp(modal / penuhKg) : "-"}</td></tr>
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       {modalOpen && (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import StepModal from "../components/StepModal.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
@@ -45,7 +45,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   });
   const low = materials.filter((m) => m.stock < (m.minStock || 0)).length;
   const value = materials.reduce((s, m) => s + m.stock * (m.price || 0), 0);
-  const pg = usePagination(list, 5);
+  const pg = usePagination(list, 100);
 
   const startEdit = (m) => {
     setEditId(m.id);
@@ -101,7 +101,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
           total={materials.length}
           shown={list.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Kode</th><th>Nama bahan</th><th>Satuan</th><th>Harga</th><th>Stok</th><th>Stok min.</th><th>Masa simpan</th><th>Dipakai di</th><th>Aksi</th></tr></thead>
           <tbody>
             {pg.paged.length === 0 && <tr><td colSpan={9} style={{ textAlign: "center", color: "var(--faint)" }}>Tidak ada bahan.</td></tr>}
@@ -125,7 +125,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
               );
             })}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

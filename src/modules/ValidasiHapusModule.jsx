@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 
 const STATUS_STYLE = {
   Menunggu: "warn",
@@ -42,8 +42,8 @@ export default function ValidasiHapusModule({
     const matchQ = !q || `${d.targetLabel} ${d.summary || ""} ${d.reason || ""} ${d.requestedBy || ""}`.toLowerCase().includes(q);
     return matchF && matchFrom && matchTo && matchQ;
   });
-  const pg = usePagination(rows, 5);
-  const archivePg = usePagination(visibleDeletedRecords, 5);
+  const pg = usePagination(rows, 100);
+  const archivePg = usePagination(visibleDeletedRecords, 100);
   const deletedCount = visibleDeletedRecords.filter((record) => !record.restoredAt).length;
   const restoredCount = visibleDeletedRecords.filter((record) => record.restoredAt).length;
 
@@ -120,7 +120,7 @@ export default function ValidasiHapusModule({
           shown={rows.length}
         />
 
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead>
               <tr>
@@ -188,7 +188,7 @@ export default function ValidasiHapusModule({
               ))}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}
@@ -206,7 +206,7 @@ export default function ValidasiHapusModule({
             <p>{visibleDeletedRecords.length} item tercatat, termasuk data yang sudah dipulihkan.</p>
           </div>
         </div>
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead>
               <tr>
@@ -255,7 +255,7 @@ export default function ValidasiHapusModule({
               ))}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={archivePg.page}
           totalPages={archivePg.totalPages}

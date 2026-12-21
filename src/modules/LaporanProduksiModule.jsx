@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import { RingProgress } from "../components/RingProgress.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 
 export default function LaporanProduksiModule({ approved, realisasi, products }) {
   const [search, setSearch] = useState("");
@@ -36,7 +36,7 @@ export default function LaporanProduksiModule({ approved, realisasi, products })
       if (sort === "reject_desc") return Number(b.reject) - Number(a.reject);
       return b.date.localeCompare(a.date);
     });
-  const pg = usePagination(filteredRows, 5);
+  const pg = usePagination(filteredRows, 100);
 
   return (
     <>
@@ -122,13 +122,13 @@ export default function LaporanProduksiModule({ approved, realisasi, products })
           total={rows.length}
           shown={filteredRows.length}
         />
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Dicatat oleh</th>{products.map((product) => <th key={product.id}>{product.name}</th>)}<th>Reject</th><th>Catatan</th></tr></thead>
           <tbody>
             {pg.paged.length === 0 && <tr><td colSpan={products.length + 4} style={{ textAlign: "center", color: "var(--faint)" }}>{rows.length === 0 ? "Belum ada realisasi." : "Tidak ada data yang cocok."}</td></tr>}
             {pg.paged.map((r) => (<tr key={r.id}><td>{r.date} <small>{r.day}</small></td><td>{r.by}</td>{products.map((product, index) => <td key={product.id}>{r[`x${index + 1}`] || 0}</td>)}<td>{r.reject}</td><td>{r.note}</td></tr>))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

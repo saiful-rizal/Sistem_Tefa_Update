@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import Icon from "../components/Icon.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp } from "../lib/format.js";
 import { PAY_METHODS, summarize, hhmm, ymd } from "../lib/pos.js";
 
@@ -33,7 +33,7 @@ export default function RiwayatPenjualanModule({ trx, products }) {
 
   const sum = useMemo(() => summarize(list), [list]);
   const recap = Object.entries(sum.byProduct);
-  const pg = usePagination(list, 10);
+  const pg = usePagination(list, 100);
 
   return (
     <>
@@ -98,18 +98,18 @@ export default function RiwayatPenjualanModule({ trx, products }) {
 
       <section className="card">
         <div className="module-card-title"><div><h3>Rekap per produk</h3><p>Jumlah dan nilai penjualan tiap produk.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Produk</th><th>Harga</th><th>Terjual</th><th>Nilai</th></tr></thead>
           <tbody>
             {recap.length === 0 && <tr><td colSpan={4} className="empty-cell">Belum ada penjualan pada filter ini.</td></tr>}
             {products.filter((p) => sum.byProduct[p.id]).map((p) => (<tr key={p.id}><td><b>{shortName(p.name)}</b></td><td>{rp(p.price)}</td><td>{sum.byProduct[p.id].qty} pcs</td><td><b>{rp(sum.byProduct[p.id].total)}</b></td></tr>))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       <section className="card">
         <div className="module-card-title"><div><h3>Daftar transaksi</h3><p>{list.length} transaksi sesuai filter.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table">
+        <PaginatedTable><table className="data-table">
           <thead><tr><th>Tanggal</th><th>Jam</th><th>No. transaksi</th><th>Barang</th><th>Total</th><th>Metode</th><th>Referensi</th><th>Kasir</th></tr></thead>
           <tbody>
             {pg.paged.length === 0 && <tr><td colSpan={8} className="empty-cell">{trx.length === 0 ? "Belum ada transaksi." : "Tidak ada transaksi yang cocok."}</td></tr>}
@@ -117,7 +117,7 @@ export default function RiwayatPenjualanModule({ trx, products }) {
               <tr key={t.id}><td>{t.date}</td><td>{hhmm(t.ts)}</td><td><b>{t.id}</b></td><td>{t.items.map((i) => `${i.qty}× ${shortName(i.name)}`).join(", ")}</td><td><b>{rp(t.total)}</b></td><td>{t.method}</td><td>{t.ref || "-"}</td><td>{t.by}</td></tr>
             ))}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

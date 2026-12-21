@@ -7,6 +7,7 @@ import Pipeline, { fmtClock } from "../components/Pipeline.jsx";
 import useNow from "../hooks/useNow.js";
 import { PRODUCTION_PROCESS } from "../lib/roles.js";
 import { capacityOf, dayName, ymd, hhmm } from "../lib/pos.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 const STATUS = { jalan: ["warn", "Berjalan"], selesai: ["ok", "Selesai"], batal: ["err", "Dibatalkan"] };
 
@@ -139,7 +140,7 @@ export default function ProductionProcessModule({
 
       <section className="card">
         <div className="module-card-title"><div><h3>Riwayat Batch Produksi</h3><p>{runs.length} batch tercatat.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Tanggal</th><th>Batch</th><th>Produk</th><th>Adonan</th><th>Hasil</th><th>Tahap</th><th>Status</th><th>Oleh</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
           <tbody>
             {runs.length === 0 && <tr><td colSpan={canDeleteData ? 9 : 8} className="empty-cell">Belum ada batch produksi.</td></tr>}
@@ -170,12 +171,12 @@ export default function ProductionProcessModule({
               );
             })}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       <section className="card">
         <div className="module-card-title"><div><h3>Catatan Waktu Tiap Tahap</h3><p>Perbandingan target waktu dan waktu pengerjaan sebenarnya.</p></div></div>
-        <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+        <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Selesai</th><th>Batch</th><th>Tahap</th><th>Target</th><th>Sebenarnya</th></tr></thead>
           <tbody>
             {stageRows.length === 0 && <tr><td colSpan={5} className="empty-cell">Belum ada tahap yang selesai.</td></tr>}
@@ -193,7 +194,7 @@ export default function ProductionProcessModule({
               );
             })}
           </tbody>
-        </table></div>
+        </table></PaginatedTable>
       </section>
 
       {startModalOpen && (

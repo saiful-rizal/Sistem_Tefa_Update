@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Icon from "../components/Icon.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import { PERMISSIONS, ROLES } from "../lib/roles.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 const ROLE_GUIDES = {
   utama: {
@@ -102,7 +103,7 @@ export default function BantuanModule({ roleId = "utama", go }) {
             total={PERMISSIONS.length}
             shown={visiblePermissions.length}
           />
-          <div className="data-table-wrap">
+          <PaginatedTable>
             <table className="data-table">
               <thead><tr><th>Fungsi</th><th>Admin Utama</th><th>Admin Produksi</th><th>Kasir</th></tr></thead>
               <tbody>
@@ -122,7 +123,7 @@ export default function BantuanModule({ roleId = "utama", go }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </PaginatedTable>
         </div>
 
         <div className="card">

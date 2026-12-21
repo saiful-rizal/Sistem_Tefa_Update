@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { stockStatusClass } from "../lib/optimasi-lp.js";
 
@@ -25,7 +25,7 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
     const matchF = statusFilter === "all" || c.status === statusFilter;
     return matchQ && matchF;
   });
-  const pg = usePagination(filteredMaterials, 5);
+  const pg = usePagination(filteredMaterials, 100);
 
   const kritisList = materials.filter((m) => {
     const c = coverage[m.id];
@@ -184,7 +184,7 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
           total={materials.length}
           shown={filteredMaterials.length}
         />
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead><tr><th>Bahan</th>{canFinance && <th>Harga</th>}<th>Stok Gudang</th><th>Kebutuhan / Hari</th><th>Perkiraan Sisa</th><th>Tahan</th><th>Saran 7 Hari</th><th>Status</th></tr></thead>
             <tbody>
@@ -218,7 +218,7 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
               })}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={pg.page}
           totalPages={pg.totalPages}

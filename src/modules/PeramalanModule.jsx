@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
-import TablePagination, { usePagination } from "../components/TablePagination.jsx";
+import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp, fmtQty } from "../lib/format.js";
 import { loadLocal, saveLocal, predictCoverage } from "../lib/optimasi-lp.js";
 
@@ -121,7 +121,7 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
       (matFilter === "cukup" && suggestBuy <= 0.05);
     return matchQ && matchF;
   });
-  const matPg = usePagination(filteredMatRows, 5);
+  const matPg = usePagination(filteredMatRows, 100);
   const productTargets = fc.targetProducts.filter((t) => t.daily > 0).map((t) => `${t.product.name} ${t.daily.toLocaleString("id-ID")} unit/hr`).join(" • ") || "0 unit";
   const focusLabel = cfg.focusProductId === "ALL" ? "Semua Produk" : (products.find((p) => p.id === cfg.focusProductId) || {}).name || cfg.focusProductId;
 
@@ -276,7 +276,7 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
           total={fc.materialRows.length}
           shown={filteredMatRows.length}
         />
-        <div className="data-table-wrap">
+        <PaginatedTable>
           <table className="data-table">
             <thead>
               <tr>
@@ -310,7 +310,7 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
               ))}
             </tbody>
           </table>
-        </div>
+        </PaginatedTable>
         <TablePagination
           page={matPg.page}
           totalPages={matPg.totalPages}

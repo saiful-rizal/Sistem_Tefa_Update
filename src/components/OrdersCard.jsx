@@ -3,6 +3,7 @@ import Icon from "./Icon.jsx";
 import QuickAdd from "./QuickAdd.jsx";
 import ConfirmModal from "./ConfirmModal.jsx";
 import { ORDERS as ORDERS_DEFAULT } from "../lib/optimasi-lp.js";
+import { PaginatedTable } from "./TablePagination.jsx";
 
 export default function OrdersCard({
   orders,
@@ -67,7 +68,7 @@ export default function OrdersCard({
           </div>
         </div>
       </div>
-      <div className="data-table-wrap">
+      <PaginatedTable>
         <table className="data-table">
           <thead>
             <tr>
@@ -145,7 +146,7 @@ export default function OrdersCard({
             )}
           </tbody>
         </table>
-      </div>
+      </PaginatedTable>
 
       {detailOrder && (
         <div className="modal-backdrop" onMouseDown={() => setDetailOrder(null)}>

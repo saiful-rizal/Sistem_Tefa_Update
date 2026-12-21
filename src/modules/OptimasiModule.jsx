@@ -3,6 +3,7 @@ import Icon from "../components/Icon.jsx";
 import StepModal from "../components/StepModal.jsx";
 import { rp } from "../lib/format.js";
 import { solveMILP } from "../lib/optimasi-lp.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 export default function OptimasiModule({ res, products, materials = [], params = {}, setParam, notify, go, inputSignal = 0 }) {
   const [inputOpen, setInputOpen] = useState(false);
@@ -106,7 +107,7 @@ export default function OptimasiModule({ res, products, materials = [], params =
               <span className="dot"></span>{res.status === "Optimal" ? "Layak" : "Cek batasan"}
             </span>
           </div>
-          <div className="data-table-wrap">
+          <PaginatedTable>
             <table className="data-table">
               <thead><tr><th>Produk</th><th>Variabel</th><th>Jumlah</th><th>Margin/unit</th><th>Alasan</th></tr></thead>
               <tbody>
@@ -115,7 +116,7 @@ export default function OptimasiModule({ res, products, materials = [], params =
                 ))}
               </tbody>
             </table>
-          </div>
+          </PaginatedTable>
         </div>
         <div className="card">
           <div className="module-card-title">

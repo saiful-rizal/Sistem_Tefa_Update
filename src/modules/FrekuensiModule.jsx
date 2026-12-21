@@ -4,6 +4,7 @@ import StepModal from "../components/StepModal.jsx";
 import { rp } from "../lib/format.js";
 import { compareFrequency, groupOf } from "../lib/stokjadi.js";
 import { loadLocal, saveLocal } from "../lib/optimasi-lp.js";
+import { PaginatedTable } from "../components/TablePagination.jsx";
 
 export default function FrekuensiModule({ stokJadi, products, params, setParam, notify, inputSignal = 0, ovrProp, onChangeOvr }) {
   const [localOvr, setLocalOvr] = useState(() => loadLocal("tefa-frekuensi-ovr", {}));
@@ -121,12 +122,12 @@ export default function FrekuensiModule({ stokJadi, products, params, setParam, 
               </div>
             </div>
             <div className="guide" style={{ background: "#FFF8E6", borderColor: "#F5DFA3", color: "#7A4F01" }}><b>Saran:</b> {msg}</div>
-            <div className="data-table-wrap"><table className="data-table" style={{ minWidth: 0 }}>
+            <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
               <thead><tr><th>Pilihan</th><th>Diproduksi/minggu</th><th>Terjual</th><th>Terbuang</th><th>Tak terlayani</th><th>Laba/minggu</th></tr></thead>
               <tbody>{r.rows.map((x) => (<tr key={x.key} style={x.key === r.best.key ? { background: "var(--green-soft)" } : null}>
                 <td><b>{x.label}</b>{x.key === r.best.key && <small style={{ display: "block", color: "var(--green-text)" }}>paling menguntungkan</small>}</td>
                 <td>{x.produced} pcs</td><td>{x.sold} pcs</td><td style={x.waste > 0 ? { color: "var(--red)", fontWeight: 700 } : null}>{x.waste} pcs</td><td>{x.unmet} pcs</td><td><b>{rp(x.laba)}</b></td></tr>))}</tbody>
-            </table></div>
+            </table></PaginatedTable>
             {rencana.waste > 0 && <div className="formula">Dengan jumlah tetap seperti rencana, sekitar <b>{rencana.waste} pcs/minggu</b> terbuang (≈ {rp(rencana.waste * p.hpp)}). Gunakan saran produksi di menu Stok Barang Jadi.</div>}
           </div>
         );

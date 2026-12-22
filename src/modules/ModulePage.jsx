@@ -86,7 +86,7 @@ export default function ModulePage(props) {
 
   const cap = capacityOf(params || {});
   const todayStr = ymd();
-  const usedKg = (runs || []).filter((r) => r.date === todayStr && r.status !== "batal").reduce((s, r) => s + r.kg, 0);
+  const usedKg = (runs || []).filter((r) => r.date === todayStr && r.status !== "batal").reduce((s, r) => s + (Number(r.kg) || 0), 0);
   const leftKg = Math.max(0, cap.max - usedKg);
   const totalFresh = Object.values(stokJadi || {}).reduce((s, c) => s + (c ? c.fresh : 0), 0);
 

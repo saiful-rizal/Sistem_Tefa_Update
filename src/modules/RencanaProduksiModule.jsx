@@ -6,6 +6,7 @@ import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { fmtQty } from "../lib/format.js";
 import { dayNameID } from "../lib/optimasi-lp.js";
+import { localYmd } from "../lib/stokjadi.js";
 
 export default function RencanaProduksiModule({
   stokJadi,
@@ -217,7 +218,8 @@ export default function RencanaProduksiModule({
   ]));
   const monthlyTarget = Object.fromEntries(products.map((product, index) => [product.id, snap.monthly[`x${index + 1}`] || 0]));
   const done = Object.fromEntries(products.map((product) => [product.id, 0]));
-  const since = new Date(approved.approvedAt).toISOString().slice(0, 10);
+  const approvedDate = new Date(approved.approvedAt);
+  const since = Number.isNaN(approvedDate.getTime()) ? "0000" : localYmd(approvedDate);
   realisasi.filter((r) => r.date >= since).forEach((row) => {
     products.forEach((product, index) => { done[product.id] += Number(row[`x${index + 1}`]) || 0; });
   });

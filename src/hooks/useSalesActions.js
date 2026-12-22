@@ -18,7 +18,7 @@ const ORDER_STATUS_CLASS = {
 
 export function useSalesActions(store) {
   const {
-    roleId, role, who,
+    roleId, role, who, session, apiStatus,
     products,
     orders, setOrders,
     batches, setBatches,
@@ -31,8 +31,20 @@ export function useSalesActions(store) {
     requests, setRequests,
     deleteRequests, setDeleteRequests,
     deletedRecords, setDeletedRecords,
-    notify, guard, logAudit, syncApi,
+    notify, guard, logAudit, syncApi, verifyAdminPassword,
   } = store;
+
+  const checkAdminPassword = (adminPassword, message) => {
+    if (!adminPassword) {
+      notify(message, "error");
+      return false;
+    }
+    if (!verifyAdminPassword(adminPassword)) {
+      notify("Kata sandi Admin Utama salah.", "error");
+      return false;
+    }
+    return true;
+  };
 
   const recordCollections = {
     order: orders,
@@ -78,9 +90,10 @@ export function useSalesActions(store) {
     ].slice(0, 500));
   };
 
-  const requestOrDelete = ({ targetType, targetLabel, targetId, summary, reason }) => {
+  const requestOrDelete = async ({ targetType, targetLabel, targetId, summary, reason, adminPassword }) => {
     if (!guard("data.delete.request", "Anda tidak memiliki izin untuk menghapus data ini.")) return false;
     if (can(roleId, "data.delete.validate")) {
+      if (!checkAdminPassword(adminPassword, "Konfirmasi kata sandi Admin Utama diperlukan untuk menghapus data.")) return false;
       const target = getTargetRecord(targetType, targetId);
       if (!target) {
         notify("Item tidak ditemukan; penghapusan dibatalkan.", "error");
@@ -88,6 +101,17 @@ export function useSalesActions(store) {
       }
       const decidedAt = new Date().toISOString();
       const archiveId = "ARC" + Date.now() + Math.floor(Math.random() * 1000);
+      if (apiStatus === "connected") {
+        try {
+          await api.hardDeleteRecord(targetType, targetId, {
+            archiveId, targetLabel, summary, reason, requestedBy: who, requestedRole: role.label,
+            decidedAt, adminUsername: session.username, adminPassword,
+          });
+        } catch (error) {
+          notify(`Hapus data gagal: ${error.message}`, "error");
+          return false;
+        }
+      }
       addDeletedRecord({
         id: archiveId,
         targetType,
@@ -109,9 +133,6 @@ export function useSalesActions(store) {
             : dr
         )
       );
-      syncApi(() => api.hardDeleteRecord(targetType, targetId, {
-        archiveId, targetLabel, summary, reason, requestedBy: who, requestedRole: role.label, decidedBy: who, decidedAt,
-      }), "Hapus data");
       logAudit("Data dihapus dan diarsipkan", `${targetLabel}: ${summary}`);
       notify(`${targetLabel} dihapus dan disimpan di arsip; Admin Utama dapat memulihkannya.`);
       return true;
@@ -146,17 +167,34 @@ export function useSalesActions(store) {
     return true;
   };
 
-  const validateDeleteRequest = (deleteReqId, approve) => {
+  const validateDeleteRequest = async (deleteReqId, approve, adminPassword) => {
     if (!guard("data.delete.validate", "Hanya Admin Utama yang dapat memvalidasi penghapusan data.")) return false;
+    if (!checkAdminPassword(adminPassword, "Konfirmasi kata sandi Admin Utama diperlukan untuk memvalidasi penghapusan.")) return false;
     const dr = deleteRequests.find((x) => x.id === deleteReqId);
     if (!dr || dr.status !== "Menunggu") return false;
     const decidedAt = new Date().toISOString();
+    let target;
     if (approve) {
-      const target = getTargetRecord(dr.targetType, dr.targetId);
+      target = getTargetRecord(dr.targetType, dr.targetId);
       if (!target) {
         notify("Item yang diajukan tidak ditemukan; permintaan belum disetujui.", "error");
         return false;
       }
+    }
+    if (apiStatus === "connected") {
+      try {
+        await api.validateDeleteRequest(deleteReqId, {
+          approve,
+          decidedAt,
+          adminUsername: session.username,
+          adminPassword,
+        });
+      } catch (error) {
+        notify(`Validasi hapus gagal: ${error.message}`, "error");
+        return false;
+      }
+    }
+    if (approve) {
       addDeletedRecord({
         id: dr.id,
         requestId: dr.id,
@@ -180,14 +218,14 @@ export function useSalesActions(store) {
           : x
       )
     );
-    syncApi(() => api.validateDeleteRequest(deleteReqId, { approve, decidedBy: who, decidedAt }), "Validasi hapus");
     logAudit(approve ? "Validasi hapus disetujui" : "Validasi hapus ditolak", `${dr.targetLabel}: ${dr.summary}`);
     notify(approve ? `Divalidasi: ${dr.targetLabel} dihapus dan disimpan di arsip.` : `Penghapusan ditolak. Data ${dr.targetLabel} tetap dipertahankan.`);
     return true;
   };
 
-  const restoreDeletedRecord = (archiveId) => {
+  const restoreDeletedRecord = async (archiveId, adminPassword) => {
     if (!guard("data.delete.validate", "Hanya Admin Utama yang dapat memulihkan data.")) return false;
+    if (!checkAdminPassword(adminPassword, "Konfirmasi kata sandi Admin Utama diperlukan untuk memulihkan data.")) return false;
     const archived = deletedRecords.find((record) => record.id === archiveId);
     if (!archived || archived.restoredAt) {
       notify("Arsip tidak ditemukan atau item sudah dipulihkan.", "error");
@@ -212,6 +250,18 @@ export function useSalesActions(store) {
     }
 
     const restoredAt = new Date().toISOString();
+    if (apiStatus === "connected") {
+      try {
+        await api.restoreDeletedRecord(archiveId, {
+          restoredAt,
+          adminUsername: session.username,
+          adminPassword,
+        });
+      } catch (error) {
+        notify(`Pemulihan data gagal: ${error.message}`, "error");
+        return false;
+      }
+    }
     setter((prev) => [archived.data, ...prev]);
     setDeletedRecords((prev) => prev.map((record) =>
       record.id === archiveId ? { ...record, restoredBy: who, restoredAt } : record
@@ -223,7 +273,6 @@ export function useSalesActions(store) {
           : request
       ));
     }
-    syncApi(() => api.restoreDeletedRecord(archiveId, { restoredBy: who, restoredAt }), "Pulihkan data");
     logAudit("Data dipulihkan", `${archived.targetLabel}: ${archived.summary}`);
     notify(`${archived.targetLabel} berhasil dipulihkan oleh ${who}.`);
     return true;

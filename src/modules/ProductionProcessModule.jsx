@@ -37,7 +37,7 @@ export default function ProductionProcessModule({
   const now = useNow(active.length > 0);
   const cap = capacityOf(params);
   const today = ymd();
-  const usedKg = runs.filter((r) => r.date === today && r.status !== "batal").reduce((s, r) => s + r.kg, 0);
+  const usedKg = runs.filter((r) => r.date === today && r.status !== "batal").reduce((s, r) => s + (Number(r.kg) || 0), 0);
   const left = Math.max(0, cap.max - usedKg);
   const total = PRODUCTION_PROCESS.reduce((s, p) => s + p.durationMin, 0);
   const prod = products.find((p) => p.id === pid);
@@ -65,6 +65,23 @@ export default function ProductionProcessModule({
       setKg("");
       setStartModalOpen(false);
     }
+  };
+
+  const doAdvance = (r) => {
+    const result = onAdvanceRun(r.id);
+    if (!result) return;
+    if (result.finished) {
+      setUpdatedBanner(`Batch ${shortName(result.productName)} ${result.kg} kg selesai. ${result.units} pcs masuk ke Stok Barang Jadi.`);
+      return;
+    }
+    const doneStage = PRODUCTION_PROCESS[result.stageIndex];
+    const nextStage = PRODUCTION_PROCESS[result.stageIndex + 1];
+    setUpdatedBanner(`Tahap ${result.stageIndex + 1} (${doneStage ? doneStage.name : ""}) selesai. Lanjut tahap ${result.stageIndex + 2}: ${nextStage ? nextStage.name : ""}.`);
+  };
+
+  const doCancel = (r) => {
+    if (onCancelRun(r.id) === false) return;
+    setUpdatedBanner(`Batch ${r.id} ${shortName(r.productName)} ${r.kg} kg dibatalkan.`);
   };
 
   const stageRows = runs
@@ -125,7 +142,7 @@ export default function ProductionProcessModule({
               </div>
               <Pipeline steps={PRODUCTION_PROCESS} run={r} now={now} />
               <div className="run-actions">
-                <button type="button" className="primary-btn big" disabled={!canTrack} onClick={() => onAdvanceRun(r.id)}>
+                <button type="button" className="primary-btn big" disabled={!canTrack} onClick={() => doAdvance(r)}>
                   <Icon name="check" size={20} />
                   {nxt ? `Selesai ${st.name} → Lanjut ${nxt.name}` : `Selesai ${st.name} → Simpan ke Stok Jadi`}
                 </button>
@@ -293,9 +310,9 @@ export default function ProductionProcessModule({
           icon="alert"
           confirmLabel="Ya, Batalkan Batch"
           onConfirm={() => {
-            const id = cancelTarget.id;
+            const target = cancelTarget;
             setCancelTarget(null);
-            onCancelRun(id);
+            doCancel(target);
           }}
           onCancel={() => setCancelTarget(null)}
         />

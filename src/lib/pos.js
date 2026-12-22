@@ -38,15 +38,21 @@ export const COST_SPLIT = [
 
 export function summarize(trx) {
   const out = { count: 0, total: 0, items: 0, byMethod: { Tunai: 0, QRIS: 0, Transfer: 0 }, byMethodCount: { Tunai: 0, QRIS: 0, Transfer: 0 }, byProduct: {} };
-  trx.forEach((t) => {
+  (trx || []).forEach((t) => {
+    if (!t) return;
+    const total = Number(t.total) || 0;
+    const method = t.method || "Tunai";
     out.count += 1;
-    out.total += t.total;
-    out.byMethod[t.method] = (out.byMethod[t.method] || 0) + t.total;
-    out.byMethodCount[t.method] = (out.byMethodCount[t.method] || 0) + 1;
-    t.items.forEach((i) => {
-      out.items += i.qty;
+    out.total += total;
+    out.byMethod[method] = (out.byMethod[method] || 0) + total;
+    out.byMethodCount[method] = (out.byMethodCount[method] || 0) + 1;
+    (t.items || []).forEach((i) => {
+      if (!i) return;
+      const qty = Number(i.qty) || 0;
+      const price = Number(i.price) || 0;
+      out.items += qty;
       const b = out.byProduct[i.productId] || { name: i.name, qty: 0, total: 0 };
-      b.qty += i.qty; b.total += i.qty * i.price;
+      b.qty += qty; b.total += qty * price;
       out.byProduct[i.productId] = b;
     });
   });

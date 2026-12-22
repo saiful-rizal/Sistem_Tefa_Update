@@ -113,7 +113,6 @@ export default function DashboardProduksi({
             <b>{pendingDeleteCount} penghapusan data sedang menunggu validasi Admin Utama</b>
             <span>Data yang Anda hapus belum benar-benar terhapus sebelum disetujui Admin Utama.</span>
           </div>
-          <button type="button" className="pill" onClick={() => go("Validasi Hapus")}>Lihat Status</button>
         </div>
       )}
 

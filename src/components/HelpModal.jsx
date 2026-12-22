@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import Icon from "./Icon.jsx";
 
 const ROLE_HELP = {
@@ -34,6 +34,13 @@ const ROLE_HELP = {
 
 export default function HelpModal({ roleId = "utama", onClose, onNavigate }) {
   const guide = ROLE_HELP[roleId] || ROLE_HELP.produksi;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div

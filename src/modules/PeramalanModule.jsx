@@ -26,8 +26,6 @@ const DAY_WEIGHTS = [
 
 export default function PeramalanModule({ res, products, materials, coverage, canFinance = true, canOptimasi = false, go, notify, inputSignal = 0, cfgProp, onChangeCfg }) {
   const [localCfg, setLocalCfg] = useState(() => ({ ...DEFAULT_CFG, ...loadLocal("tefa-peramalan-cfg", {}) }));
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const cfg = cfgProp !== undefined ? { ...DEFAULT_CFG, ...cfgProp } : localCfg;
   const setCfg = (updater) => {
     const next = typeof updater === "function" ? updater(cfg) : updater;
@@ -261,10 +259,6 @@ export default function PeramalanModule({ res, products, materials, coverage, ca
           search={matSearch}
           onSearch={(v) => { setMatSearch(v); matPg.resetPage(); }}
           placeholder="Cari nama bahan atau satuan..."
-          dateFrom={dateFrom}
-          onDateFrom={(v) => { setDateFrom(v); matPg.resetPage(); }}
-          dateTo={dateTo}
-          onDateTo={(v) => { setDateTo(v); matPg.resetPage(); }}
           filter={matFilter}
           onFilter={(v) => { setMatFilter(v); matPg.resetPage(); }}
           filterLabel="Status"

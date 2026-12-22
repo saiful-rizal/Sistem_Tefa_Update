@@ -3,6 +3,7 @@ import Icon from "../components/Icon.jsx";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
+import { localYmd } from "../lib/stokjadi.js";
 
 const STATUS_STYLE = {
   Menunggu: "warn",
@@ -35,7 +36,7 @@ export default function ValidasiHapusModule({
   const count = (s) => visibleRequests.filter((d) => d.status === s).length;
   const rows = visibleRequests.filter((d) => {
     const matchF = filter === "Semua" || d.status === filter;
-    const dDate = (d.requestedAt || "").slice(0, 10);
+    const dDate = localYmd(d.requestedAt || "");
     const matchFrom = !dateFrom || dDate >= dateFrom;
     const matchTo = !dateTo || dDate <= dateTo;
     const q = search.trim().toLowerCase();

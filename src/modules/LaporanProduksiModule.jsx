@@ -3,6 +3,7 @@ import Icon from "../components/Icon.jsx";
 import { RingProgress } from "../components/RingProgress.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
+import { localYmd } from "../lib/stokjadi.js";
 
 export default function LaporanProduksiModule({ approved, realisasi, products }) {
   const [search, setSearch] = useState("");
@@ -11,7 +12,8 @@ export default function LaporanProduksiModule({ approved, realisasi, products })
   const [dateTo, setDateTo] = useState("");
   const [sort, setSort] = useState("newest");
   const snap = approved && approved.status === "approved" ? approved.snapshot : null;
-  const since = snap ? new Date(approved.approvedAt).toISOString().slice(0, 10) : "0000";
+  const approvedDate = snap ? new Date(approved.approvedAt) : null;
+  const since = approvedDate && !Number.isNaN(approvedDate.getTime()) ? localYmd(approvedDate) : "0000";
   const rows = realisasi.filter((r) => r.date >= since);
   const tot = { reject: rows.reduce((sum, row) => sum + (Number(row.reject) || 0), 0) };
   const target = products.map((_, index) => (snap ? snap.monthly[`x${index + 1}`] || 0 : 0));

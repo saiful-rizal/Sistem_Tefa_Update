@@ -14,8 +14,6 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   const [draft, setDraft] = useState({});
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const [openAdd, setOpenAdd] = useState(false);
   const [editId, setEditId] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -55,10 +53,17 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
   const u = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const addStep1Valid = f.name.trim().length > 0 && Boolean(f.unit);
-  const addStep2Valid = f.price !== "" && Number(f.price) >= 0;
+  const addStep2Valid =
+    f.price !== "" && Number(f.price) >= 0 &&
+    (f.stock === "" || Number(f.stock) >= 0) &&
+    (f.minStock === "" || Number(f.minStock) >= 0) &&
+    (f.shelfDays === "" || Number(f.shelfDays) >= 1);
 
   const editStep1Valid = String(draft.name || "").trim().length > 0 && Boolean(draft.unit);
-  const editStep2Valid = draft.price !== "" && Number(draft.price) >= 0;
+  const editStep2Valid =
+    draft.price !== "" && Number(draft.price) >= 0 &&
+    (draft.minStock === "" || draft.minStock === undefined || Number(draft.minStock) >= 0) &&
+    (draft.shelfDays === "" || draft.shelfDays === undefined || Number(draft.shelfDays) >= 1);
 
   return (
     <>
@@ -84,10 +89,6 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
           search={q}
           onSearch={(v) => { setQ(v); pg.resetPage(); }}
           placeholder="Cari nama, kode, atau satuan bahan..."
-          dateFrom={dateFrom}
-          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
-          dateTo={dateTo}
-          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={statusFilter}
           onFilter={(v) => { setStatusFilter(v); pg.resetPage(); }}
           filterLabel="Status"
@@ -168,7 +169,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
               title: "Harga & Batas Stok",
               subtitle: "Tentukan harga per satuan, stok awal, stok minimum, dan masa simpan.",
               valid: addStep2Valid,
-              invalidMsg: "Isi harga per satuan (minimal Rp 0).",
+              invalidMsg: "Isi harga per satuan (minimal Rp 0), stok awal & minimum minimal 0, dan masa simpan minimal 1 hari.",
               content: (
                 <div className="inline-entry-grid" style={{ marginBottom: 0 }}>
                   <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={f.price} onChange={u("price")} placeholder="Contoh: 45000" /></div>
@@ -227,7 +228,7 @@ export default function PengelolaanBahanModule({ materials, products, onAdd, onE
               title: "Harga & Stok Min.",
               subtitle: "Atur harga satuan, batas stok minimum, dan masa simpan.",
               valid: editStep2Valid,
-              invalidMsg: "Isi harga per satuan dengan benar.",
+              invalidMsg: "Isi harga dengan benar, stok minimum minimal 0, dan masa simpan minimal 1 hari.",
               content: (
                 <div className="plan-row3">
                   <div><label>Harga per satuan (Rp)</label><input type="number" min="0" value={draft.price ?? ""} onChange={d("price")} /></div>

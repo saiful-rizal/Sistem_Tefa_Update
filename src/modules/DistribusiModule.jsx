@@ -18,6 +18,7 @@ export default function DistribusiModule({
 }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [distOpen, setDistOpen] = useState(false);
+  const [updatedBanner, setUpdatedBanner] = useState(null);
   const [search, setSearch] = useState("");
   const [matFilter, setMatFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -51,8 +52,23 @@ export default function DistribusiModule({
     }
   }, [inputSignal]);
 
+  const handleAddLog = (payload) => {
+    const ok = onAddLog(payload);
+    if (ok) {
+      const material = mat(payload.materialId);
+      setUpdatedBanner(`${payload.type === "Masuk" ? "Barang masuk" : "Distribusi"} ${fmtQty(payload.qty)} ${material.unit} ${material.name} berhasil dicatat.`);
+    }
+    return ok;
+  };
+
   return (
     <>
+      {updatedBanner && (
+        <div className="result-flash">
+          <span><Icon name="check" size={14} style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }} />{updatedBanner}</span>
+          <button type="button" className="text-btn" onClick={() => setUpdatedBanner(null)}>Tutup</button>
+        </div>
+      )}
       <div className="module-grid three">
         <div className="card metric-card">
           <div className="metric-label">Total distribusi</div>
@@ -88,7 +104,7 @@ export default function DistribusiModule({
           materials={materials}
           arahAwal="Keluar"
           fixedType="Keluar"
-          onAddLog={onAddLog}
+          onAddLog={handleAddLog}
           onDone={() => setDistOpen(false)}
           title="Catat Distribusi Bahan Baku"
           desc="Catat bahan yang disalurkan untuk produksi dalam 3 langkah."

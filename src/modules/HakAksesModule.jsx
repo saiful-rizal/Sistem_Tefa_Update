@@ -5,6 +5,7 @@ import ModalForm from "../components/ModalForm.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { ROLES } from "../lib/roles.js";
+import { localYmd } from "../lib/stokjadi.js";
 
 const emptyUserForm = () => ({ username: "", email: "", name: "", role: "utama", password: "", adminPassword: "" });
 
@@ -23,7 +24,7 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
   const aq = auditSearch.trim().toLowerCase();
   const visibleAudit = audit.filter((a) => {
     const matchF = auditFilter === "all" || (auditFilter === "denied" ? a.denied : !a.denied);
-    const aDate = (a.ts || "").slice(0, 10);
+    const aDate = localYmd(a.ts || "");
     const matchFrom = !auditDateFrom || aDate >= auditDateFrom;
     const matchTo = !auditDateTo || aDate <= auditDateTo;
     const matchQ = !aq || `${a.user} ${a.role} ${a.action} ${a.detail || ""}`.toLowerCase().includes(aq);
@@ -139,7 +140,7 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
             }}
           >
             <div><label htmlFor="account-name">Nama pengguna</label><input id="account-name" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} required maxLength={120} /></div>
-            <div><label htmlFor="account-username">Username</label><input id="account-username" value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} required minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]+" autoComplete="username" /></div>
+            <div><label htmlFor="account-username">Username</label><input id="account-username" value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} required minLength={3} maxLength={32} pattern="[a-zA-Z0-9._\-]+" autoComplete="username" /></div>
             <div><label htmlFor="account-email">Email</label><input id="account-email" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required maxLength={191} autoComplete="email" /></div>
             <div>
               <label htmlFor="account-role">Peran</label>
@@ -163,12 +164,12 @@ export default function HakAksesModule({ audit, users = [], currentUsername, onC
           ]}
           tone="danger"
           icon="trash"
+          requirePassword
           confirmLabel="Ya, Hapus Akun"
-          onConfirm={async () => {
+          onConfirm={async (_reason, password) => {
             const username = deleteTarget.username;
-            if (await onDeleteUser(username, userForm.adminPassword)) {
+            if (await onDeleteUser(username, password)) {
               setDeleteTarget(null);
-              setUserForm((current) => ({ ...current, adminPassword: "" }));
             }
           }}
           onCancel={() => setDeleteTarget(null)}

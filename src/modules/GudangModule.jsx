@@ -15,8 +15,6 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
   const [updatedBanner, setUpdatedBanner] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const lastSignal = useRef(0);
   const filteredMaterials = materials.filter((m) => {
     const c = coverage[m.id] || { status: "Aman" };
@@ -57,7 +55,8 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
     ? Boolean(newMat.name.trim()) && opnameVal !== "" && Number.isFinite(newNum) && newNum >= 0
     : Boolean(selectedMat) && opnameVal !== "" && Number.isFinite(newNum) && newNum >= 0;
   const step1Valid = isAddingNew
-    ? Boolean(newMat.name.trim()) && newMat.price !== "" && Number(newMat.price) >= 0
+    ? Boolean(newMat.name.trim()) && newMat.price !== "" && Number(newMat.price) >= 0 &&
+      newMat.minStock !== "" && Number(newMat.minStock) >= 0 && newMat.shelfDays !== "" && Number(newMat.shelfDays) >= 1
     : Boolean(selectedMat);
   const delta = selectedMat && opnameValid ? Math.round((newNum - selectedMat.stock) * 100) / 100 : 0;
 
@@ -167,10 +166,6 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
           search={search}
           onSearch={(v) => { setSearch(v); pg.resetPage(); }}
           placeholder="Cari nama, kode, atau satuan bahan..."
-          dateFrom={dateFrom}
-          onDateFrom={(v) => { setDateFrom(v); pg.resetPage(); }}
-          dateTo={dateTo}
-          onDateTo={(v) => { setDateTo(v); pg.resetPage(); }}
           filter={statusFilter}
           onFilter={(v) => { setStatusFilter(v); pg.resetPage(); }}
           filterLabel="Status"
@@ -271,7 +266,7 @@ export default function GudangModule({ res, materials, logs, coverage, stockValu
                 ? "Isi nama bahan baru yang belum terdaftar di daftar gudang."
                 : "Pilih bahan baku yang ingin disesuaikan stoknya, atau tambah bahan baru.",
               valid: step1Valid,
-              invalidMsg: "Isi nama bahan baru dan pastikan harga satuan minimal 0.",
+              invalidMsg: "Isi nama bahan baru, harga & stok minimum minimal 0, dan masa simpan minimal 1 hari.",
               content: (
                 <>
                   <div>

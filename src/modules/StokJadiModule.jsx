@@ -5,6 +5,7 @@ import StepModal from "../components/StepModal.jsx";
 import TableToolbar from "../components/TableToolbar.jsx";
 import TablePagination, { usePagination, PaginatedTable } from "../components/TablePagination.jsx";
 import { rp } from "../lib/format.js";
+import { localYmd } from "../lib/stokjadi.js";
 
 const statusOf = (c) =>
   c.expiredQty > 0
@@ -56,8 +57,9 @@ export default function StokJadiModule({ stokJadi, products, sales, waste, onSal
     return matchF && matchFrom && matchTo && matchQ;
   });
   const salesPg = usePagination(filteredSales, 100);
-  const wasteMonth = waste.filter((w) => w.date.slice(0, 7) === new Date().toISOString().slice(0, 7));
-  const todaySales = sales.filter((s) => s.date === new Date().toISOString().slice(0, 10));
+  const today = localYmd();
+  const wasteMonth = waste.filter((w) => (w.date || "").slice(0, 7) === today.slice(0, 7));
+  const todaySales = sales.filter((s) => s.date === today);
   const todaySold = todaySales.reduce((s, x) => s + x.qty, 0);
 
   useEffect(() => {

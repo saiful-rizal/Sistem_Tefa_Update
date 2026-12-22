@@ -64,7 +64,7 @@ export const ROLES = {
     name: "Admin Produksi",
     initials: "AP",
     tagline: "Pelaksana lapangan: jalankan rencana produksi, catat proses, dan kelola bahan harian.",
-    pages: ["Dashboard", "Peramalan", "Bahan Baku", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Laporan Produksi", "Validasi Hapus", "Notifikasi", "Bantuan", "Keluar"],
+    pages: ["Dashboard", "Peramalan", "Bahan Baku", "Distribusi Bahan", "Pengajuan Bahan", "Riwayat Mutasi", "Rencana Produksi", "Stok Barang Jadi", "Penjadwalan", "Pesanan", "Proses Produksi", "Laporan Produksi", "Notifikasi", "Bantuan", "Keluar"],
     duties: [
       "Membaca perintah kerja harian dari rencana yang sudah disetujui Admin Utama.",
       "Mencatat realisasi produksi per proses (penimbangan, pencampuran, tempering, molding, proving, oven, pendinginan, packing).",
@@ -86,7 +86,7 @@ export const ROLES = {
     name: "Kasir",
     initials: "KR",
     tagline: "Front office: catat penjualan harian, terima pesanan pelanggan (QRIS/Transfer/Tunai), lihat stok roti siap jual.",
-    pages: ["Dashboard", "Kasir POS", "Riwayat Penjualan", "Stok Barang Jadi", "Pesanan", "Bahan Baku", "Validasi Hapus", "Notifikasi", "Bantuan", "Keluar"],
+    pages: ["Dashboard", "Kasir POS", "Riwayat Penjualan", "Stok Barang Jadi", "Pesanan", "Bahan Baku", "Notifikasi", "Bantuan", "Keluar"],
     duties: [
       "Menjual lewat Kasir POS: pilih produk, pilih pembayaran (Tunai, QRIS, Transfer), cetak struk.",
       "Menerima dan mencatat pesanan pelanggan dengan metode pembayaran QRIS, Transfer, atau Tunai.",

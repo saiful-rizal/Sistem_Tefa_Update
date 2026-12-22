@@ -87,7 +87,6 @@ const PRODUKSI_MENU = [
     icon: "doc",
     items: [
       { id: "Laporan Produksi", label: "Laporan Hasil Produksi", icon: "doc" },
-      { id: "Validasi Hapus", label: "Status Hapus Data", icon: "shield" },
       { id: "Peramalan", label: "Perkiraan Kebutuhan", icon: "trend" },
     ],
   },
@@ -100,7 +99,6 @@ const KASIR_MENU = [
   { id: "Pesanan", label: "Pesanan Pelanggan", icon: "receipt" },
   { id: "Riwayat Penjualan", label: "Riwayat Transaksi", icon: "history" },
   { id: "Bahan Baku", label: "Cek Bahan Gudang", icon: "box" },
-  { id: "Validasi Hapus", label: "Status Hapus Data", icon: "shield" },
 ];
 
 const BOTTOM = [

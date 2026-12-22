@@ -1,5 +1,6 @@
 import { api } from "../lib/api.js";
 import { fmtQty } from "../lib/format.js";
+import { localYmd } from "../lib/stokjadi.js";
 
 export function useInventoryActions(store) {
   const {
@@ -23,7 +24,7 @@ export function useInventoryActions(store) {
       return false;
     }
     const delta = type === "Masuk" ? q : type === "Keluar" ? -q : 0;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localYmd();
     const newStock = Math.max(0, Math.round((mat.stock + delta) * 100) / 100);
     const logEntry = {
       id: "LOG" + String(Date.now()).slice(-6),
@@ -61,7 +62,7 @@ export function useInventoryActions(store) {
     setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, stock: rounded } : m)));
     const logEntry = {
       id: "LOG" + String(Date.now()).slice(-6),
-      date: new Date().toISOString().slice(0, 10),
+      date: localYmd(),
       materialId,
       type: "Penyesuaian",
       qty: v,
@@ -81,7 +82,7 @@ export function useInventoryActions(store) {
     }
     const req = {
       id: "REQ" + String(Date.now()).slice(-6),
-      date: new Date().toISOString().slice(0, 10),
+      date: localYmd(),
       by: who,
       materialId,
       qty: q,
@@ -142,7 +143,7 @@ export function useInventoryActions(store) {
       shelfDays: Number(f.shelfDays) || 90,
     };
     const initialLog = stock > 0
-      ? { id: "LOG" + String(Date.now()).slice(-6), date: new Date().toISOString().slice(0, 10), materialId: id, type: "Masuk", qty: stock, note: "Stok awal bahan baru" }
+      ? { id: "LOG" + String(Date.now()).slice(-6), date: localYmd(), materialId: id, type: "Masuk", qty: stock, note: "Stok awal bahan baru" }
       : null;
     setMaterials((prev) => [...prev, mat]);
     if (initialLog) setLogs((prev) => [initialLog, ...prev].slice(0, 100));

@@ -8,13 +8,14 @@ const router = Router();
 const USER_ROLES = new Set(["utama", "produksi", "kasir"]);
 
 async function verifyAdminActor(username, password) {
-  if (!username || !password) return false;
+  if (!username || !password) return null;
   const [rows] = await getPool().query(
-    "SELECT role, password_hash FROM pengguna WHERE username = ? LIMIT 1",
+    "SELECT username, name, role, password_hash FROM pengguna WHERE username = ? LIMIT 1",
     [String(username).trim()]
   );
   const user = rows[0];
-  return Boolean(user && user.role === "utama" && verifyPassword(String(password), user.password_hash));
+  if (!user || user.role !== "utama" || !verifyPassword(String(password), user.password_hash)) return null;
+  return { username: user.username, name: user.name };
 }
 
 function dbSnapshot(row) {
@@ -212,7 +213,9 @@ router.post("/delete-requests", async (req, res) => {
 
 router.patch("/delete-requests/:id/validate", async (req, res) => {
   const { id } = req.params;
-  const { approve, decidedBy, decidedAt } = req.body || {};
+  const { approve, decidedAt, adminUsername, adminPassword } = req.body || {};
+  const actor = await verifyAdminActor(adminUsername, adminPassword);
+  if (!actor) return res.status(403).json({ error: "Konfirmasi dengan akun dan kata sandi Admin Utama yang valid." });
   let outcome = "ok";
 
   await withTransaction(async (conn) => {
@@ -237,7 +240,7 @@ router.patch("/delete-requests/:id/validate", async (req, res) => {
         reason: dr.reason,
         requestedBy: dr.requested_by,
         requestedRole: dr.requested_role,
-        deletedBy: decidedBy,
+        deletedBy: actor.name,
         deletedAt: decidedAt,
       });
       if (!archive) {
@@ -247,7 +250,7 @@ router.patch("/delete-requests/:id/validate", async (req, res) => {
     }
     await conn.query(
       "UPDATE permintaan_hapus_data SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?",
-      [approve ? "Disetujui" : "Ditolak", decidedBy || null, decidedAt || new Date().toISOString(), id]
+      [approve ? "Disetujui" : "Ditolak", actor.name, decidedAt || new Date().toISOString(), id]
     );
   });
   if (outcome === "not-found" || outcome === "target-not-found") {
@@ -268,9 +271,12 @@ router.delete("/records/:targetType/:targetId", async (req, res) => {
     reason,
     requestedBy,
     requestedRole,
-    decidedBy,
     decidedAt,
+    adminUsername,
+    adminPassword,
   } = req.body || {};
+  const actor = await verifyAdminActor(adminUsername, adminPassword);
+  if (!actor) return res.status(403).json({ error: "Konfirmasi dengan akun dan kata sandi Admin Utama yang valid." });
   const table = DELETE_TARGET_TABLES[targetType];
   if (!table) return res.status(400).json({ error: "Tipe target hapus tidak valid." });
 
@@ -285,7 +291,7 @@ router.delete("/records/:targetType/:targetId", async (req, res) => {
       targetId,
       requestedBy,
       requestedRole,
-      deletedBy: decidedBy,
+      deletedBy: actor.name,
       deletedAt: decidedAt,
     });
     if (!archivedRecord) return;
@@ -293,7 +299,7 @@ router.delete("/records/:targetType/:targetId", async (req, res) => {
       `UPDATE permintaan_hapus_data
        SET status = 'Disetujui', decided_by = ?, decided_at = ?
        WHERE target_type = ? AND target_id = ? AND status = 'Menunggu'`,
-      [decidedBy || null, decidedAt || new Date().toISOString(), targetType, targetId]
+      [actor.name, decidedAt || new Date().toISOString(), targetType, targetId]
     );
   });
   if (!archivedRecord) return res.status(404).json({ error: "Item yang akan dihapus tidak ditemukan." });
@@ -302,7 +308,9 @@ router.delete("/records/:targetType/:targetId", async (req, res) => {
 
 router.patch("/delete-archive/:id/restore", async (req, res) => {
   const { id } = req.params;
-  const { restoredBy, restoredAt } = req.body || {};
+  const { restoredAt, adminUsername, adminPassword } = req.body || {};
+  const actor = await verifyAdminActor(adminUsername, adminPassword);
+  if (!actor) return res.status(403).json({ error: "Konfirmasi dengan akun dan kata sandi Admin Utama yang valid." });
   let outcome = "ok";
 
   await withTransaction(async (conn) => {
@@ -321,7 +329,7 @@ router.patch("/delete-archive/:id/restore", async (req, res) => {
     const decidedAt = restoredAt || new Date().toISOString();
     await conn.query(
       "UPDATE arsip_hapus_data SET restored_by = ?, restored_at = ? WHERE id = ?",
-      [restoredBy || null, decidedAt, id]
+      [actor.name, decidedAt, id]
     );
     if (archive.request_id) {
       await conn.query(

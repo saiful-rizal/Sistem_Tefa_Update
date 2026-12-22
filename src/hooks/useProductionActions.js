@@ -89,7 +89,7 @@ export function useProductionActions(store, plan) {
     const d = new Date();
     const report = {
       id: "REAL" + Date.now(),
-      date: d.toISOString().slice(0, 10),
+      date: localYmd(d),
       day: dayNameID(d),
       ...reported,
       reject: Number(reject) || 0,
@@ -118,7 +118,9 @@ export function useProductionActions(store, plan) {
     }
     const cap = capacityOf(params);
     const today = ymd();
-    const todayKg = runs.filter((r) => r.date === today).reduce((s, r) => s + r.kg, 0);
+    const todayKg = runs
+      .filter((r) => r.date === today && r.status !== "batal")
+      .reduce((s, r) => s + (Number(r.kg) || 0), 0);
     if (todayKg === 0 && berat < cap.min) {
       notify(`Batch pertama hari ini minimal ${cap.min} kg (mode ${cap.label}).`, "error");
       return false;
@@ -157,9 +159,9 @@ export function useProductionActions(store, plan) {
   };
 
   const advanceRun = (runId) => {
-    if (!guard("process.track")) return;
+    if (!guard("process.track")) return false;
     const r = runs.find((x) => x.id === runId);
-    if (!r || r.status !== "jalan") return;
+    if (!r || r.status !== "jalan") return false;
     const now = new Date().toISOString();
     const last = r.current >= r.stages.length - 1;
     const stages = r.stages.map((st, i) =>
@@ -174,7 +176,7 @@ export function useProductionActions(store, plan) {
     if (!last) {
       syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus }), "Tahap produksi");
       logAudit("Tahap produksi selesai", `${r.id} ${st ? st.name : ""}`);
-      return;
+      return { finished: false, stageIndex: r.current, productName: r.productName };
     }
 
     const idx = products.findIndex((p) => p.id === r.productId);
@@ -198,14 +200,18 @@ export function useProductionActions(store, plan) {
     syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus, finishedAt, batch: newBatch, realisasi: newReal }), "Batch produksi selesai");
     logAudit("Batch produksi selesai", `${r.id} ${r.units} pcs ${r.productName}`);
     notify(`Batch selesai: ${r.units} pcs ${r.productName} masuk stok barang jadi.`);
+    return { finished: true, productName: r.productName, units: r.units, kg: r.kg };
   };
 
   const cancelRun = (runId) => {
-    if (!guard("process.track")) return;
+    if (!guard("process.track")) return false;
+    const target = runs.find((x) => x.id === runId && x.status === "jalan");
+    if (!target) return false;
     setRuns((prev) => prev.map((x) => (x.id === runId && x.status === "jalan" ? { ...x, status: "batal" } : x)));
     syncApi(() => api.updateRun(runId, { status: "batal" }), "Pembatalan batch");
     logAudit("Batch dibatalkan", runId);
     notify("Batch dibatalkan. Bahan yang sudah ditimbang tidak dikembalikan otomatis; koreksi lewat Stok Bahan Baku bila perlu.");
+    return true;
   };
 
   const updateProduct = (id, k, v) => {

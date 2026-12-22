@@ -20,17 +20,35 @@ const DEFAULT_PERAMALAN_CFG = {
   safetyPct: 10,
   customDailyTotal: "",
 };
-const DEFAULT_USERS = USERS.map(({ username, name, role }) => ({
+const DEFAULT_USERS = USERS.map(({ username, name, role, password }) => ({
   username,
   name,
   role,
+  password,
+  email: "",
   isPermanent: username === "admin.utama",
 }));
+
+const normalizeUsers = (raw) => {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_USERS;
+  const normalized = raw
+    .filter((user) => user && typeof user === "object" && user.username)
+    .map((user) => {
+      const base = USERS.find((item) => item.username === user.username);
+      return {
+        ...user,
+        password: user.password || base?.password || "",
+        email: user.email || "",
+        isPermanent: user.username === "admin.utama" || Boolean(user.isPermanent),
+      };
+    });
+  return normalized.length ? normalized : DEFAULT_USERS;
+};
 
 export function useTefaStore() {
   const [page, setPage] = useState("Dashboard");
   const [session, setSession] = useState(() => loadLocal("tefa-session", null));
-  const [users, setUsers] = useState(() => loadLocal("tefa-users", DEFAULT_USERS));
+  const [users, setUsers] = useState(() => normalizeUsers(loadLocal("tefa-users", DEFAULT_USERS)));
   const roleId = session && ROLES[session.role] ? session.role : DEFAULT_ROLE;
   const [params, setParams] = useState(() => ({ ...DEFAULTS, ...loadLocal("tefa-params", {}) }));
   const [products, setProducts] = useState(() => loadLocal("tefa-products", PRODUCTS));
@@ -95,7 +113,7 @@ export function useTefaStore() {
         if (Array.isArray(data.audit)) setAudit(data.audit);
         if (Array.isArray(data.deleteRequests)) setDeleteRequests(data.deleteRequests);
         if (Array.isArray(data.deletedRecords)) setDeletedRecords(data.deletedRecords);
-        if (Array.isArray(data.users)) setUsers(data.users);
+        if (Array.isArray(data.users)) setUsers(normalizeUsers(data.users));
         if (data.notifPrefs) setNotifPrefs(data.notifPrefs);
         if (data.frekuensiOvr) setFrekuensiOvr(data.frekuensiOvr);
         if (data.peramalanCfg) setPeramalanCfg(data.peramalanCfg);
@@ -170,6 +188,15 @@ export function useTefaStore() {
     return false;
   };
 
+  const verifyAdminPassword = (password) => {
+    if (!password || !session) return false;
+    if (apiStatus === "connected") return true;
+    const actor = users.find((item) => item.username === session.username);
+    if (!actor || actor.role !== "utama") return false;
+    const expected = actor.password || USERS.find((item) => item.username === actor.username)?.password || "";
+    return expected !== "" && expected === password;
+  };
+
   const createUser = async (values) => {
     if (!guard("audit.view", "Pengelolaan akun hanya untuk Admin Utama.")) return false;
     const username = String(values.username || "").trim().toLowerCase();
@@ -192,8 +219,8 @@ export function useTefaStore() {
       notify("Kata sandi harus memiliki minimal 8 karakter.", "error");
       return false;
     }
-    if (!values.adminPassword || !session || apiStatus !== "connected") {
-      notify("Koneksi server dan kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
+    if (!values.adminPassword || !session) {
+      notify("Kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
       return false;
     }
     if (users.some((user) =>
@@ -206,20 +233,28 @@ export function useTefaStore() {
       return false;
     }
     let user;
-    try {
-      const result = await api.createUser({
-        username,
-        email,
-        name,
-        role: values.role,
-        password,
-        adminUsername: session.username,
-        adminPassword: values.adminPassword,
-      });
-      user = result.user;
-    } catch (error) {
-      notify(`Gagal menambahkan akun: ${error.message}`, "error");
-      return false;
+    if (apiStatus === "connected") {
+      try {
+        const result = await api.createUser({
+          username,
+          email,
+          name,
+          role: values.role,
+          password,
+          adminUsername: session.username,
+          adminPassword: values.adminPassword,
+        });
+        user = result.user;
+      } catch (error) {
+        notify(`Gagal menambahkan akun: ${error.message}`, "error");
+        return false;
+      }
+    } else {
+      if (!verifyAdminPassword(values.adminPassword)) {
+        notify("Kata sandi Admin Utama salah.", "error");
+        return false;
+      }
+      user = { username, email, name, role: values.role, password, isPermanent: false };
     }
     setUsers((prev) => [user, ...prev]);
     logAudit("Tambah akun pengguna", `${username} • ${getRole(values.role).label}`);
@@ -242,14 +277,19 @@ export function useTefaStore() {
       notify("Akun yang sedang digunakan tidak dapat dihapus.", "error");
       return false;
     }
-    if (!adminPassword || !session || apiStatus !== "connected") {
-      notify("Koneksi server dan kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
+    if (!adminPassword || !session) {
+      notify("Kata sandi Admin Utama diperlukan untuk mengelola akun.", "error");
       return false;
     }
-    try {
-      await api.deleteUser(username, { adminUsername: session.username, adminPassword });
-    } catch (error) {
-      notify(`Gagal menghapus akun: ${error.message}`, "error");
+    if (apiStatus === "connected") {
+      try {
+        await api.deleteUser(username, { adminUsername: session.username, adminPassword });
+      } catch (error) {
+        notify(`Gagal menghapus akun: ${error.message}`, "error");
+        return false;
+      }
+    } else if (!verifyAdminPassword(adminPassword)) {
+      notify("Kata sandi Admin Utama salah.", "error");
       return false;
     }
     setUsers((prev) => prev.filter((item) => item.username !== username));
@@ -314,13 +354,16 @@ export function useTefaStore() {
       }
     }
     const identifier = String(u.username || "").trim().toLowerCase();
-    const storedUser = USERS.find((user) =>
+    const password = String(u.password || "");
+    const storedUser = users.find((user) =>
       user.username.toLowerCase() === identifier ||
-      user.email?.toLowerCase() === identifier
+      (user.email && user.email.toLowerCase() === identifier)
     );
-    const authenticatedUser = storedUser?.password === u.password ? storedUser : null;
+    const fallbackUser = storedUser ? USERS.find((user) => user.username === storedUser.username) : null;
+    const expectedPassword = storedUser?.password || fallbackUser?.password || "";
+    const authenticatedUser = storedUser && expectedPassword && expectedPassword === password ? storedUser : null;
     if (!authenticatedUser) {
-      notify("Login akun baru membutuhkan koneksi ke server.", "error");
+      notify("Username/email atau kata sandi salah.", "error");
       return false;
     }
     applyLogin(authenticatedUser);
@@ -382,7 +425,7 @@ export function useTefaStore() {
   return {
     page, setPage,
     session, roleId, role, who,
-    users, createUser, deleteUser,
+    users, createUser, deleteUser, verifyAdminPassword,
     params, setParam,
     products, setProducts,
     materials, setMaterials,

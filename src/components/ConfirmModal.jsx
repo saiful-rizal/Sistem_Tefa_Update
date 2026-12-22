@@ -12,11 +12,14 @@ export default function ConfirmModal({
   requireReason = false,
   reasonLabel = "Alasan (opsional)",
   reasonPlaceholder = "Contoh: salah input jumlah atau data ganda",
+  requirePassword = false,
+  passwordLabel = "Kata sandi Admin Utama",
   note,
   onConfirm,
   onCancel,
 }) {
   const [reason, setReason] = useState("");
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
     const onKey = (e) => {
@@ -74,6 +77,21 @@ export default function ConfirmModal({
               </div>
             </div>
           )}
+          {requirePassword && (
+            <div className="gudang-form" style={{ marginTop: 12 }}>
+              <div>
+                <label>{passwordLabel}</label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="modal-footer confirm-footer">
@@ -81,7 +99,8 @@ export default function ConfirmModal({
           <button
             type="button"
             className={"primary-btn confirm-btn-" + tone}
-            onClick={() => onConfirm(reason.trim())}
+            disabled={requirePassword && !password}
+            onClick={() => onConfirm(reason.trim(), password)}
           >
             <Icon name={iconName} size={15} /> {confirmLabel}
           </button>

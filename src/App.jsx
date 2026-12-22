@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import HelpModal from "./components/HelpModal.jsx";
@@ -38,9 +38,11 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [adminPasswordModalOpen, setAdminPasswordModalOpen] = useState(false);
+  const adminPasswordResolver = useRef(null);
 
   const {
-    page, setPage, session, roleId, role, who, users, createUser, deleteUser,
+    page, setPage, session, roleId, role, who, users, createUser, deleteUser, verifyAdminPassword,
     params, setParam, products, materials, logs, orders, approved,
     realisasi, requests, batches, sales, waste, trx, runs, audit,
     deleteRequests, deletedRecords, notifPrefs, updateNotifPrefs,
@@ -57,6 +59,44 @@ export default function App() {
   const inv = useInventoryActions(store);
   const prod = useProductionActions(store, plan);
   const salesAct = useSalesActions(store);
+  const askAdminPassword = () =>
+    new Promise((resolve) => {
+      adminPasswordResolver.current = resolve;
+      setAdminPasswordModalOpen(true);
+    });
+  const finishAdminPassword = (password) => {
+    setAdminPasswordModalOpen(false);
+    const resolve = adminPasswordResolver.current;
+    adminPasswordResolver.current = null;
+    if (resolve) resolve(password);
+  };
+  const withAdminPassword = async (action) => {
+    const password = await askAdminPassword();
+    if (password === null) return false;
+    if (!String(password).trim()) {
+      notify("Kata sandi Admin Utama wajib diisi.", "error");
+      return false;
+    }
+    if (!verifyAdminPassword(password)) {
+      notify("Kata sandi Admin Utama salah.", "error");
+      return false;
+    }
+    return action(password);
+  };
+  const requestOrDelete = (details) => {
+    if (!canValidateDelete) return salesAct.requestOrDelete(details);
+    return withAdminPassword((adminPassword) =>
+      salesAct.requestOrDelete({ ...details, adminPassword })
+    );
+  };
+  const validateDeleteRequest = (id, approve) =>
+    withAdminPassword((adminPassword) =>
+      salesAct.validateDeleteRequest(id, approve, adminPassword)
+    );
+  const restoreDeletedRecord = (id) =>
+    withAdminPassword((adminPassword) =>
+      salesAct.restoreDeletedRecord(id, adminPassword)
+    );
 
   const set = (k) => (e) => setParam(k, Number(e.target.value));
   const navigate = (target) => {
@@ -167,7 +207,7 @@ export default function App() {
     canResetData: can(roleId, "settings.manage"), canManageSettings: can(roleId, "plan.simulate"),
     plan, approved, go: navigate, roleId, trx, onUpdateOrderStatus: salesAct.updateOrderStatus,
     canDeleteData, canValidateDelete, pendingDeleteKeys, pendingDeleteCount,
-    onRequestDelete: salesAct.requestOrDelete,
+    onRequestDelete: requestOrDelete,
   };
 
   return (
@@ -193,7 +233,7 @@ export default function App() {
             go={navigate} onAddLog={inv.addStockLog} onAddOrder={salesAct.addOrder}
             onUpdateOrderStatus={salesAct.updateOrderStatus} canDeleteData={canDeleteData}
             canValidateDelete={canValidateDelete} pendingDeleteKeys={pendingDeleteKeys}
-            pendingDeleteCount={pendingDeleteCount} onRequestDelete={salesAct.requestOrDelete}
+            pendingDeleteCount={pendingDeleteCount} onRequestDelete={requestOrDelete}
           />
         ) : page === "Dashboard" && roleId === "kasir" ? (
           <Dashboard {...sharedDashboardProps} kasirView={true} sales={sales} stokJadi={stokJadi} onSale={salesAct.recordSale} />
@@ -222,9 +262,9 @@ export default function App() {
             currentUsername={session.username}
             users={users} onCreateUser={createUser} onDeleteUser={deleteUser}
             deleteRequests={deleteRequests} pendingDeleteKeys={pendingDeleteKeys}
-            deletedRecords={deletedRecords} onRestoreDelete={salesAct.restoreDeletedRecord}
+            deletedRecords={deletedRecords} onRestoreDelete={restoreDeletedRecord}
             canDeleteData={canDeleteData} canValidateDelete={canValidateDelete}
-            onRequestDelete={salesAct.requestOrDelete} onValidateDelete={salesAct.validateDeleteRequest}
+            onRequestDelete={requestOrDelete} onValidateDelete={validateDeleteRequest}
           />
         ) : (
           <Dashboard {...sharedDashboardProps} />
@@ -248,6 +288,18 @@ export default function App() {
           note={apiStatus === "connected" ? "Semua data tersimpan otomatis." : "Semua data tersimpan otomatis di browser perangkat ini."}
           tone="warn" icon="logout" confirmLabel="Ya, Keluar Akun" cancelLabel="Tetap di Sini"
           onConfirm={confirmLogout} onCancel={() => setLogoutConfirmOpen(false)}
+        />
+      )}
+      {adminPasswordModalOpen && (
+        <ConfirmModal
+          title="Konfirmasi Admin Utama"
+          message="Masukkan kata sandi akun Admin Utama Anda untuk melanjutkan tindakan ini."
+          tone="warn"
+          icon="shield"
+          confirmLabel="Konfirmasi"
+          requirePassword
+          onConfirm={(_reason, password) => finishAdminPassword(password)}
+          onCancel={() => finishAdminPassword(null)}
         />
       )}
       {toast && (

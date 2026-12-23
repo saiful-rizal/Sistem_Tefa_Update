@@ -76,7 +76,7 @@ export default function Topbar({
           <b>{pageLabel}</b>
           {apiStatus && (
             <span
-              title={apiStatus === "connected" ? "Terhubung ke Backend REST API & MySQL" : apiStatus === "loading" ? "Menghubungkan ke Backend..." : "Backend/MySQL belum aktif (menggunakan cache lokal)"}
+              title={apiStatus === "connected" ? "Terhubung ke Backend REST API & Supabase PostgreSQL" : apiStatus === "loading" ? "Menghubungkan ke Backend..." : "Backend/Supabase belum aktif (menggunakan cache lokal)"}
               style={{
                 marginLeft: 10,
                 padding: "2px 8px",
@@ -87,7 +87,7 @@ export default function Topbar({
                 color: apiStatus === "connected" ? "#157347" : apiStatus === "loading" ? "#1D4ED8" : "#B45309",
               }}
             >
-              {apiStatus === "connected" ? "MySQL API" : apiStatus === "loading" ? "Memuat..." : "Mode Lokal"}
+              {apiStatus === "connected" ? "Supabase API" : apiStatus === "loading" ? "Memuat..." : "Mode Lokal"}
             </span>
           )}
         </div>

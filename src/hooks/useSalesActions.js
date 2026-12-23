@@ -108,7 +108,11 @@ export function useSalesActions(store) {
             decidedAt, adminUsername: session.username, adminPassword,
           });
         } catch (error) {
-          notify(`Hapus data gagal: ${error.message}`, "error");
+          if (error && error.status === 403) {
+            notify("Kata sandi Admin Utama salah.", "error");
+          } else {
+            notify(`Hapus data gagal: ${error.message}`, "error");
+          }
           return false;
         }
       }
@@ -190,7 +194,11 @@ export function useSalesActions(store) {
           adminPassword,
         });
       } catch (error) {
-        notify(`Validasi hapus gagal: ${error.message}`, "error");
+        if (error && error.status === 403) {
+          notify("Kata sandi Admin Utama salah.", "error");
+        } else {
+          notify(`Validasi hapus gagal: ${error.message}`, "error");
+        }
         return false;
       }
     }
@@ -258,7 +266,11 @@ export function useSalesActions(store) {
           adminPassword,
         });
       } catch (error) {
-        notify(`Pemulihan data gagal: ${error.message}`, "error");
+        if (error && error.status === 403) {
+          notify("Kata sandi Admin Utama salah.", "error");
+        } else {
+          notify(`Pemulihan data gagal: ${error.message}`, "error");
+        }
         return false;
       }
     }

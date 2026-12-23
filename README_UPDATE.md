@@ -1,52 +1,79 @@
 # Sistem Manajemen Produksi TEFA Bakery
 
-Aplikasi web dengan arsitektur **React JS (Frontend) ⇄ REST API HTTP/JSON (Express Backend) ⇄ Database MySQL** untuk mengelola produksi bakery, persediaan, pesanan, dan penjualan.
+Aplikasi web dengan arsitektur **React JS (Frontend di Vercel) → Vercel Serverless Function (`api/`) → Supabase PostgreSQL** untuk mengelola produksi bakery, persediaan, pesanan, dan penjualan.
 
 ## Arsitektur Sistem
 
-- **Frontend:** React 18 + Vite (`src/`), terhubung ke backend melalui `src/lib/api.js` (proxy `/api` di `vite.config.js`).
-- **Backend Server:** Node.js + Express (`server/index.js`, `server/queries.js`, `server/db.js`, `server/seed.js`).
-- **Database:** MySQL 8.0 (`server/schema.sql`) dengan 15 tabel relasional (`users`, `app_settings`, `products`, `materials`, `stock_logs`, `orders`, `production_reports`, `purchase_requests`, `production_batches`, `transactions`, `sales`, `waste_logs`, `production_runs`, `audit_logs`, `delete_requests`).
+- **Frontend:** React 18 + Vite (`src/`), terhubung ke backend melalui `src/lib/api.js`.
+- **Backend API:** Vercel Serverless Function (`api/index.js`) yang melayani seluruh endpoint `/api/*` (rewrite di `vercel.json`). Logika backend berada di `lib/supabase-api.js`, `lib/seed.js`, `lib/db-ops.js`, `lib/supabase.js`, dan `lib/passwords.js`.
+- **Database:** Supabase PostgreSQL (project `oxwzmhhwfjwfvwxkczga` / `tefabakery`) dengan 16 tabel utama, tabel riwayat/rekap, 6 view, trigger, fungsi `sp_*`, dan 2 job `pg_cron`.
+- **Keamanan data:** RLS aktif di semua tabel `public`, akses `anon`/`authenticated` dicabut, dan backend hanya memakai `SUPABASE_SERVICE_ROLE_KEY` di sisi server. Frontend tidak pernah menerima service role key.
 
-## Menjalankan Aplikasi
+## Konfigurasi Environment
 
-Persyaratan: Node.js, npm, dan MySQL Server (atau Docker / Laragon / XAMPP).
+Salin `.env.example` menjadi `.env` untuk pengembangan lokal, lalu isi:
 
-1. **Siapkan konfigurasi `.env`:**
-   Salin `.env.example` menjadi `.env` lalu sesuaikan kredensial MySQL (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+| Variabel | Keterangan |
+|---|---|
+| `SUPABASE_URL` | URL project Supabase, mis. `https://oxwzmhhwfjwfvwxkczga.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key Supabase (hanya untuk server/CLI, jangan pernah dipakai di browser) |
 
-2. **Jalankan MySQL:**
-   Jika menggunakan Docker:
-   ```powershell
-   docker compose up -d
-   ```
-   Atau jalankan MySQL lokal (Laragon/XAMPP/MySQL Server). Saat backend dijalankan, database dan seluruh tabel di `server/schema.sql` otomatis dibuat dan diisi data awal jika masih kosong.
+Untuk Vercel, tambahkan kedua variabel tersebut di **Project Settings → Environment Variables** (Production, Preview, Development). Di Vercel, keduanya sudah tersedia otomatis untuk fungsi `api/index.js`; tidak perlu prefix `VITE_`.
 
-3. **Pasang dependensi & jalankan Backend + Frontend:**
-   ```powershell
-   npm install
-   npm run server
-   ```
-   Pada terminal lain:
-   ```powershell
-   npm run dev
-   ```
-   Buka URL yang ditampilkan Vite (umumnya `http://localhost:5173`).
+## Menjalankan & Deploy
 
-4. **Perintah tambahan:**
-   ```powershell
-   npm run db:seed     # Mengisi data awal jika tabel masih kosong
-   npm run db:reset    # Mengembalikan seluruh data MySQL ke data awal
-   npm run build       # Build produksi React ke folder dist/
-   npm start           # Menjalankan server Express (melayani API + dist/ jika sudah di-build)
-   ```
+Persyaratan: Node.js 22.x, npm, dan Supabase CLI (opsional untuk migrasi).
+
+```powershell
+npm install
+npm run dev          # jalankan frontend Vite (http://localhost:5173)
+npm run dev:vercel   # jalankan frontend + fungsi /api lokal lewat Vercel CLI
+npm run build        # build produksi React ke folder dist/
+```
+
+Deploy ke Vercel production:
+
+```powershell
+vercel deploy --prod --project optimation-tefa-bakery-polije --scope saiful-rizals-projects-0615075e --yes
+```
+
+URL production: https://optimation-tefa-bakery-polije-ten.vercel.app
+
+## Mengelola Database Supabase
+
+```powershell
+supabase link --project-ref oxwzmhhwfjwfvwxkczga   # sekali saja (jika belum tertaut)
+supabase db push --linked --yes                    # terapkan migrasi di supabase/migrations/
+npm run db:seed                                    # isi data awal jika tabel produk masih kosong
+npm run db:reset                                   # kembalikan data ke awal (tanpa menghapus akun)
+```
+
+- Migrasi `supabase/migrations/` berisi skema awal, foreign key, view/trigger/fungsi, `pg_cron`, dan migrasi keamanan (`20261223120000_security_rls.sql`).
+- Seed diambil dari `src/data/tefa-data.json` dan `createDemoData()` di `src/lib/demo-data.js`.
+- `npm run db:seed` / `db:reset` membutuhkan `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di `.env`.
+
+## Endpoint API (`/api/*`)
+
+Semua endpoint mengembalikan JSON dan mengikuti kontrak yang dipakai `src/lib/api.js`:
+
+- `GET /api/health`, `GET /api/bootstrap`, `POST /api/reset`
+- `POST /api/auth/login`, `POST /api/users`, `DELETE /api/users/:username`
+- `PUT /api/settings/:key`
+- `POST|PATCH /api/products`, `POST|PATCH|DELETE /api/materials`
+- `POST /api/stock-logs`, `POST|PATCH /api/orders`
+- `POST /api/production-reports`, `POST /api/sales`, `POST /api/waste/discard-expired`, `POST /api/transactions`
+- `POST|PATCH /api/production-runs`
+- `POST|PATCH /api/purchase-requests` (+ `/:id/decide`, `/:id/receive`)
+- `POST|PATCH /api/delete-requests`, `DELETE /api/records/:targetType/:targetId`, `PATCH /api/delete-archive/:id/restore`
+- `POST /api/audit-logs`
 
 ## Akun Demo
 
-Akun tersimpan pada tabel `users` di MySQL (password di-hash dengan `scrypt`):
+Akun tersimpan pada tabel `pengguna` di Supabase (kata sandi di-hash dengan `scrypt`):
 
 | Nama pengguna | Kata sandi | Peran |
 |---|---|---|
 | `admin.utama` | `utama123` | Admin Utama |
+| `admin.utama.biasa` | `utama456` | Admin Utama (Biasa) |
 | `admin.produksi` | `produksi123` | Admin Produksi |
 | `kasir` | `kasir123` | Kasir |

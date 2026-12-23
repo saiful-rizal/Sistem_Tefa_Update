@@ -80,15 +80,21 @@ export function useTefaStore() {
   const [peramalanCfg, setPeramalanCfg] = useState(() => loadLocal("tefa-peramalan-cfg", DEFAULT_PERAMALAN_CFG));
   const [apiStatus, setApiStatus] = useState("loading");
   const hydratedRef = useRef(false);
+  const syncQueueRef = useRef(Promise.resolve());
   const [toast, setToast] = useState(null);
 
   const notify = (message, type = "success") => setToast({ message, type });
 
-  const syncApi = (promiseFactory, label = "Menyimpan data ke MySQL") => {
+  // Semua penulisan ke Supabase dijalankan berurutan agar perubahan yang saling
+  // bergantung (mis. buat produk lalu ubah BOM, setujui lalu tarik rencana)
+  // tidak saling mendahului di server.
+  const syncApi = (promiseFactory, label = "Menyimpan data ke Supabase") => {
     if (apiStatus !== "connected") return;
-    Promise.resolve()
-      .then(promiseFactory)
-      .catch((err) => notify(`${label} gagal: ${err.message}`, "error"));
+    syncQueueRef.current = syncQueueRef.current
+      .then(() => promiseFactory())
+      .catch((err) => {
+        notify(`${label} gagal: ${err.message}`, "error");
+      });
   };
 
   useEffect(() => {
@@ -132,7 +138,7 @@ export function useTefaStore() {
     saveLocal("tefa-params", params);
     if (!hydratedRef.current || apiStatus !== "connected") return undefined;
     const timer = setTimeout(() => {
-      api.saveSetting("params", params).catch((err) => notify("Gagal menyimpan parameter ke MySQL: " + err.message, "error"));
+      api.saveSetting("params", params).catch((err) => notify("Gagal menyimpan parameter ke Supabase: " + err.message, "error"));
     }, 300);
     return () => clearTimeout(timer);
   }, [params, apiStatus]);
@@ -246,6 +252,10 @@ export function useTefaStore() {
         });
         user = result.user;
       } catch (error) {
+        if (error && error.status === 403) {
+          notify("Kata sandi Admin Utama salah.", "error");
+          return false;
+        }
         notify(`Gagal menambahkan akun: ${error.message}`, "error");
         return false;
       }
@@ -285,6 +295,10 @@ export function useTefaStore() {
       try {
         await api.deleteUser(username, { adminUsername: session.username, adminPassword });
       } catch (error) {
+        if (error && error.status === 403) {
+          notify("Kata sandi Admin Utama salah.", "error");
+          return false;
+        }
         notify(`Gagal menghapus akun: ${error.message}`, "error");
         return false;
       }
@@ -349,7 +363,11 @@ export function useTefaStore() {
         applyLogin(result.user || u);
         return true;
       } catch (error) {
-        notify("Gagal login ke server: " + error.message, "error");
+        if (error && error.status === 401) {
+          notify("Username/email atau kata sandi salah.", "error");
+        } else {
+          notify("Gagal login ke server: " + error.message, "error");
+        }
         return false;
       }
     }
@@ -379,8 +397,10 @@ export function useTefaStore() {
   const reset = () => {
     if (!guard("settings.manage", "Reset data hanya untuk Admin Utama.")) return;
     if (apiStatus === "connected") {
-      api
-        .resetAll()
+      // Tunggu seluruh penulisan yang masih mengantre selesai sebelum reset,
+      // agar tidak ada perubahan lama yang tiba di server setelah reset.
+      syncQueueRef.current = syncQueueRef.current
+        .then(() => api.resetAll())
         .then((data) => {
           setParams({ ...DEFAULTS, ...(data.params || {}) });
           setProducts(data.products || PRODUCTS);
@@ -398,9 +418,13 @@ export function useTefaStore() {
           setAudit(data.audit || []);
           setDeleteRequests(data.deleteRequests || []);
           setDeletedRecords(data.deletedRecords || []);
-          notify("Data simulasi, stok, produksi, penjualan, dan pesanan dikembalikan ke awal (MySQL).");
+          if (data.notifPrefs) setNotifPrefs(data.notifPrefs);
+          if (data.frekuensiOvr) setFrekuensiOvr(data.frekuensiOvr);
+          if (data.peramalanCfg) setPeramalanCfg(data.peramalanCfg);
+          if (Array.isArray(data.users)) setUsers(normalizeUsers(data.users));
+          notify("Data simulasi, stok, produksi, penjualan, dan pesanan dikembalikan ke awal (Supabase).");
         })
-        .catch((err) => notify("Gagal reset data MySQL: " + err.message, "error"));
+        .catch((err) => notify("Gagal reset data Supabase: " + err.message, "error"));
       return;
     }
     logAudit("Reset data", "Semua data dikembalikan ke awal");

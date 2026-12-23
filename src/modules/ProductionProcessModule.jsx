@@ -194,9 +194,9 @@ export default function ProductionProcessModule({
       <section className="card">
         <div className="module-card-title"><div><h3>Catatan Waktu Tiap Tahap</h3><p>Perbandingan target waktu dan waktu pengerjaan sebenarnya.</p></div></div>
         <PaginatedTable><table className="data-table" style={{ minWidth: 0 }}>
-          <thead><tr><th>Selesai</th><th>Batch</th><th>Tahap</th><th>Target</th><th>Sebenarnya</th></tr></thead>
+          <thead><tr><th>Selesai</th><th>Batch</th><th>Tahap</th><th>Target</th><th>Sebenarnya</th><th>Oleh</th></tr></thead>
           <tbody>
-            {stageRows.length === 0 && <tr><td colSpan={5} className="empty-cell">Belum ada tahap yang selesai.</td></tr>}
+            {stageRows.length === 0 && <tr><td colSpan={6} className="empty-cell">Belum ada tahap yang selesai.</td></tr>}
             {stageRows.map(({ r, st, i }) => {
               const tgt = PRODUCTION_PROCESS[i].durationMin;
               const act = Math.max(1, Math.round((new Date(st.doneAt) - new Date(st.startedAt)) / 60000));
@@ -207,6 +207,7 @@ export default function ProductionProcessModule({
                   <td><b>{i + 1}. {PRODUCTION_PROCESS[i].name}</b></td>
                   <td>{tgt} mnt</td>
                   <td style={act > tgt ? { color: "var(--red)", fontWeight: 700 } : null}>{act} mnt</td>
+                  <td>{st.doneBy || "-"}</td>
                 </tr>
               );
             })}

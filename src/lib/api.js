@@ -1,12 +1,41 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+let actorUsername = "";
+let sessionToken = "";
 
-async function request(path, options = {}) {
+export function setActor(username) {
+  actorUsername = String(username || "").trim().toLowerCase();
+}
+
+export function setSessionToken(token) {
+  sessionToken = String(token || "");
+}
+
+export function getActor() {
+  return actorUsername;
+}
+
+export function runAsActor(username, token, fn) {
+  const previous = actorUsername;
+  const previousToken = sessionToken;
+  setActor(username);
+  setSessionToken(token);
+  try {
+    return fn();
+  } finally {
+    actorUsername = previous;
+    sessionToken = previousToken;
+  }
+}
+
+async function request(path, { headers: extraHeaders, ...options } = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...(extraHeaders || {}),
+    ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+  };
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
     ...options,
+    headers,
   });
 
   const text = await res.text();
@@ -31,6 +60,8 @@ export const api = {
   bootstrap: () => request("/api/bootstrap"),
   login: (payload) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  verifyAdminPassword: (payload) =>
+    request("/api/auth/verify-admin", { method: "POST", body: JSON.stringify(payload) }),
   createUser: (payload) =>
     request("/api/users", { method: "POST", body: JSON.stringify(payload) }),
   deleteUser: (username, payload) =>
@@ -38,10 +69,10 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify(payload),
     }),
-  saveSetting: (key, value) =>
+  saveSetting: (key, value, by) =>
     request(`/api/settings/${encodeURIComponent(key)}`, {
       method: "PUT",
-      body: JSON.stringify({ value }),
+      body: JSON.stringify({ value, by }),
     }),
   createProduct: (product) =>
     request("/api/products", { method: "POST", body: JSON.stringify(product) }),
@@ -69,10 +100,10 @@ export const api = {
     }),
   createOrder: (order) =>
     request("/api/orders", { method: "POST", body: JSON.stringify(order) }),
-  updateOrderStatus: (id, status, st) =>
+  updateOrderStatus: (id, status, st, updatedBy) =>
     request(`/api/orders/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: JSON.stringify({ status, st }),
+      body: JSON.stringify({ status, st, updatedBy }),
     }),
   createProductionReport: (payload) =>
     request("/api/production-reports", {

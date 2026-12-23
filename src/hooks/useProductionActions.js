@@ -38,6 +38,7 @@ export function useProductionActions(store, plan) {
         type: "Keluar",
         qty: usage[m.id],
         note: noteBuilder(m),
+        by: who,
       }));
     setMaterials((prev) => prev.map((m) => ({ ...m, stock: stockMap[m.id] ?? m.stock })));
     setLogs((prev) => [...newLogs, ...prev].slice(0, 100));
@@ -49,7 +50,7 @@ export function useProductionActions(store, plan) {
     if (plan.status !== "Optimal") return notify("Rencana belum layak, perbaiki input terlebih dahulu.", "error");
     const nextApproved = { status: "approved", approvedAt: new Date().toISOString(), approvedBy: who, snapshot: plan };
     setApproved(nextApproved);
-    syncApi(() => api.saveSetting("approved_plan", nextApproved), "Persetujuan rencana");
+    syncApi(() => api.saveSetting("approved_plan", nextApproved, who), "Persetujuan rencana");
     logAudit("Rencana disetujui", `Modal ${plan.modal} • laba ${Math.round(plan.monthly.profit)}`);
     notify("Rencana bulanan disetujui dan diterbitkan ke Admin Produksi.");
   };
@@ -57,7 +58,7 @@ export function useProductionActions(store, plan) {
   const revokePlan = () => {
     if (!guard("plan.approve")) return;
     setApproved(null);
-    syncApi(() => api.saveSetting("approved_plan", null), "Pembatalan rencana");
+    syncApi(() => api.saveSetting("approved_plan", null, who), "Pembatalan rencana");
     logAudit("Rencana ditarik", "");
     notify("Rencana ditarik kembali menjadi draft.");
   };
@@ -165,7 +166,7 @@ export function useProductionActions(store, plan) {
     const now = new Date().toISOString();
     const last = r.current >= r.stages.length - 1;
     const stages = r.stages.map((st, i) =>
-      i === r.current ? { ...st, doneAt: now } : i === r.current + 1 ? { ...st, startedAt: now } : st
+      i === r.current ? { ...st, doneAt: now, doneBy: who } : i === r.current + 1 ? { ...st, startedAt: now } : st
     );
     const nextCurrent = last ? r.current : r.current + 1;
     const nextStatus = last ? "selesai" : "jalan";
@@ -174,7 +175,7 @@ export function useProductionActions(store, plan) {
     setRuns((prev) => prev.map((x) => (x.id === runId ? { ...x, stages, current: nextCurrent, status: nextStatus, finishedAt } : x)));
     const st = PRODUCTION_PROCESS[r.current];
     if (!last) {
-      syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus }), "Tahap produksi");
+      syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus, updatedBy: who }), "Tahap produksi");
       logAudit("Tahap produksi selesai", `${r.id} ${st ? st.name : ""}`);
       return { finished: false, stageIndex: r.current, productName: r.productName };
     }
@@ -197,7 +198,7 @@ export function useProductionActions(store, plan) {
     newReal["x" + (idx + 1)] = r.units;
     setBatches((prev) => [newBatch, ...prev].slice(0, 300));
     setRealisasi((prev) => [newReal, ...prev].slice(0, 200));
-    syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus, finishedAt, batch: newBatch, realisasi: newReal }), "Batch produksi selesai");
+    syncApi(() => api.updateRun(runId, { stages, current: nextCurrent, status: nextStatus, finishedAt, batch: newBatch, realisasi: newReal, updatedBy: who }), "Batch produksi selesai");
     logAudit("Batch produksi selesai", `${r.id} ${r.units} pcs ${r.productName}`);
     notify(`Batch selesai: ${r.units} pcs ${r.productName} masuk stok barang jadi.`);
     return { finished: true, productName: r.productName, units: r.units, kg: r.kg };
@@ -208,7 +209,7 @@ export function useProductionActions(store, plan) {
     const target = runs.find((x) => x.id === runId && x.status === "jalan");
     if (!target) return false;
     setRuns((prev) => prev.map((x) => (x.id === runId && x.status === "jalan" ? { ...x, status: "batal" } : x)));
-    syncApi(() => api.updateRun(runId, { status: "batal" }), "Pembatalan batch");
+    syncApi(() => api.updateRun(runId, { status: "batal", updatedBy: who }), "Pembatalan batch");
     logAudit("Batch dibatalkan", runId);
     notify("Batch dibatalkan. Bahan yang sudah ditimbang tidak dikembalikan otomatis; koreksi lewat Stok Bahan Baku bila perlu.");
     return true;
@@ -219,7 +220,7 @@ export function useProductionActions(store, plan) {
     setProducts((prev) =>
       prev.map((p) => (p.id === id ? (() => { const n = { ...p, [k]: v }; n.margin = n.price - n.hpp; return n; })() : p))
     );
-    syncApi(() => api.updateProduct(id, { [k]: v }), "Ubah produk");
+    syncApi(() => api.updateProduct(id, { [k]: v, by: who }), "Ubah produk");
     logAudit("Ubah produk", `${id}.${k} = ${v}`);
   };
 
@@ -244,7 +245,7 @@ export function useProductionActions(store, plan) {
     );
     const product = { id: `PRD${String(next).padStart(2, "0")}`, name, price, hpp, margin: price - hpp, oven, mixer, sdm, dmin: 0, dmax, shelfDays, bom };
     setProducts((prev) => [...prev, product]);
-    syncApi(() => api.createProduct({ ...product, sortOrder: products.length + 1 }), "Tambah produk");
+    syncApi(() => api.createProduct({ ...product, sortOrder: products.length + 1, by: who }), "Tambah produk");
     logAudit("Tambah produk", `${product.id} ${name}`);
     notify("Produk berhasil ditambahkan.");
     return true;
@@ -255,7 +256,7 @@ export function useProductionActions(store, plan) {
     const target = products.find((p) => p.id === pid);
     const nextBom = { ...(target ? target.bom : {}), [mid]: v };
     setProducts((prev) => prev.map((p) => (p.id === pid ? { ...p, bom: nextBom } : p)));
-    syncApi(() => api.updateProduct(pid, { bom: nextBom }), "Ubah resep");
+    syncApi(() => api.updateProduct(pid, { bom: nextBom, by: who }), "Ubah resep");
     logAudit("Ubah resep", `${pid}/${mid} = ${v}`);
   };
 

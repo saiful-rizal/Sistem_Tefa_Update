@@ -3,7 +3,7 @@ import { handleApiRequest } from "../lib/supabase-api.js";
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Actor-Username",
 };
 
 function jsonResponse(body, status = 200) {
@@ -47,6 +47,7 @@ export default {
         method: request.method,
         pathname: url.pathname,
         body,
+        headers: request.headers,
       });
       return jsonResponse(result.body, result.status);
     } catch (error) {

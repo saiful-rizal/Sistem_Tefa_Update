@@ -169,7 +169,7 @@ export default function PengajuanModule({
                   {canFinance && <td>{rp(r.qty * m.price)}</td>}
                   <td>{r.by}</td>
                   <td>{r.reason}</td>
-                  <td><span className={"chip-status " + st[r.status]}><span className="dot"></span>{r.status}</span>{r.decidedBy && <small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>oleh {r.decidedBy}</small>}</td>
+                  <td><span className={"chip-status " + st[r.status]}><span className="dot"></span>{r.status}</span>{r.decidedBy && <small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>oleh {r.decidedBy}</small>}{r.receivedBy && <small style={{ display: "block", color: "var(--muted)", marginTop: 3 }}>diterima {r.receivedBy}</small>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
                       {r.status === "Menunggu" && canApprove && (
@@ -294,6 +294,7 @@ export default function PengajuanModule({
           details={[
             ["Bahan", mat(confirmModal.item.materialId).name],
             ["Jumlah Masuk", `${fmtQty(confirmModal.item.qty)} ${mat(confirmModal.item.materialId).unit}`],
+            ["Disetujui oleh", confirmModal.item.decidedBy || "-"],
           ]}
           confirmLabel="Ya, Catat Diterima"
           onConfirm={() => {

@@ -46,6 +46,23 @@ export function useSalesActions(store) {
     return true;
   };
 
+  // Verifikasi cepat ke server sebelum aksi admin langsung. Ini memastikan kata
+  // sandi salah langsung ditolak tanpa menunggu antrean sinkronisasi.
+  const verifyAdminOnline = async (adminPassword) => {
+    if (apiStatus !== "connected") return true;
+    try {
+      await api.verifyAdminPassword({ adminUsername: session.username, adminPassword });
+      return true;
+    } catch (error) {
+      if (error && error.status === 403) {
+        notify("Kata sandi Admin Utama salah.", "error");
+      } else {
+        notify(`Verifikasi kata sandi gagal: ${error.message}`, "error");
+      }
+      return false;
+    }
+  };
+
   const recordCollections = {
     order: orders,
     realisasi,
@@ -99,22 +116,18 @@ export function useSalesActions(store) {
         notify("Item tidak ditemukan; penghapusan dibatalkan.", "error");
         return false;
       }
+      if (!(await verifyAdminOnline(adminPassword))) return false;
       const decidedAt = new Date().toISOString();
       const archiveId = "ARC" + Date.now() + Math.floor(Math.random() * 1000);
       if (apiStatus === "connected") {
-        try {
-          await api.hardDeleteRecord(targetType, targetId, {
-            archiveId, targetLabel, summary, reason, requestedBy: who, requestedRole: role.label,
-            decidedAt, adminUsername: session.username, adminPassword,
-          });
-        } catch (error) {
-          if (error && error.status === 403) {
-            notify("Kata sandi Admin Utama salah.", "error");
-          } else {
-            notify(`Hapus data gagal: ${error.message}`, "error");
-          }
-          return false;
-        }
+        syncApi(
+          () =>
+            api.hardDeleteRecord(targetType, targetId, {
+              archiveId, targetLabel, summary, reason, requestedBy: who, requestedRole: role.label,
+              decidedAt, adminUsername: session.username, adminPassword,
+            }),
+          "Hapus data"
+        );
       }
       addDeletedRecord({
         id: archiveId,
@@ -176,6 +189,7 @@ export function useSalesActions(store) {
     if (!checkAdminPassword(adminPassword, "Konfirmasi kata sandi Admin Utama diperlukan untuk memvalidasi penghapusan.")) return false;
     const dr = deleteRequests.find((x) => x.id === deleteReqId);
     if (!dr || dr.status !== "Menunggu") return false;
+    if (!(await verifyAdminOnline(adminPassword))) return false;
     const decidedAt = new Date().toISOString();
     let target;
     if (approve) {
@@ -186,21 +200,17 @@ export function useSalesActions(store) {
       }
     }
     if (apiStatus === "connected") {
-      try {
-        await api.validateDeleteRequest(deleteReqId, {
-          approve,
-          decidedAt,
-          adminUsername: session.username,
-          adminPassword,
-        });
-      } catch (error) {
-        if (error && error.status === 403) {
-          notify("Kata sandi Admin Utama salah.", "error");
-        } else {
-          notify(`Validasi hapus gagal: ${error.message}`, "error");
-        }
-        return false;
-      }
+      // Antrean FIFO memastikan permintaan hapus sudah tersimpan sebelum divalidasi.
+      syncApi(
+        () =>
+          api.validateDeleteRequest(deleteReqId, {
+            approve,
+            decidedAt,
+            adminUsername: session.username,
+            adminPassword,
+          }),
+        "Validasi hapus"
+      );
     }
     if (approve) {
       addDeletedRecord({
@@ -256,23 +266,19 @@ export function useSalesActions(store) {
       notify("Item dengan ID yang sama sudah ada; data tidak ditimpa.", "error");
       return false;
     }
+    if (!(await verifyAdminOnline(adminPassword))) return false;
 
     const restoredAt = new Date().toISOString();
     if (apiStatus === "connected") {
-      try {
-        await api.restoreDeletedRecord(archiveId, {
-          restoredAt,
-          adminUsername: session.username,
-          adminPassword,
-        });
-      } catch (error) {
-        if (error && error.status === 403) {
-          notify("Kata sandi Admin Utama salah.", "error");
-        } else {
-          notify(`Pemulihan data gagal: ${error.message}`, "error");
-        }
-        return false;
-      }
+      syncApi(
+        () =>
+          api.restoreDeletedRecord(archiveId, {
+            restoredAt,
+            adminUsername: session.username,
+            adminPassword,
+          }),
+        "Pemulihan data"
+      );
     }
     setter((prev) => [archived.data, ...prev]);
     setDeletedRecords((prev) => prev.map((record) =>
@@ -312,6 +318,7 @@ export function useSalesActions(store) {
       note: note || "",
       paymentMethod,
       recordingMethod,
+      by: who,
     };
     setOrders((prev) => [baru, ...prev].slice(0, 100));
     syncApi(() => api.createOrder(baru), "Pesanan baru");
@@ -334,7 +341,7 @@ export function useSalesActions(store) {
     if (order.status === status) return true;
     const st = ORDER_STATUS_CLASS[status];
     setOrders((prev) => prev.map((item) => (item.id === id ? { ...item, status, st } : item)));
-    syncApi(() => api.updateOrderStatus(id, status, st), "Update status pesanan");
+    syncApi(() => api.updateOrderStatus(id, status, st, who), "Update status pesanan");
     logAudit("Ubah status pesanan", `${id}: ${order.status} → ${status}`);
     notify(`Status ${id} diperbarui menjadi ${status}.`);
     return true;
@@ -370,7 +377,7 @@ export function useSalesActions(store) {
     const today = localYmd();
     const exp = batches.filter((b) => b.remaining > 0 && batchInfo(b, products.find((p) => p.id === b.productId), today).expired);
     if (!exp.length) return notify("Tidak ada roti kedaluwarsa.", "error");
-    const wasteEntries = exp.map((b) => ({ id: "WST" + Date.now() + b.id, date: today, productId: b.productId, qty: b.remaining, by: who }));
+    const wasteEntries = exp.map((b) => ({ id: "WST" + Date.now() + b.id, date: today, productId: b.productId, qty: b.remaining, by: who, batchId: b.id }));
     const batchIds = exp.map((b) => b.id);
     setWaste((prev) => [...wasteEntries, ...prev].slice(0, 300));
     setBatches((prev) => prev.map((b) => (exp.some((e) => e.id === b.id) ? { ...b, remaining: 0 } : b)));

@@ -26,7 +26,7 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
       const matchF = matFilter === "all" || l.materialId === matFilter;
       const matchFrom = !dateFrom || l.date >= dateFrom;
       const matchTo = !dateTo || l.date <= dateTo;
-      const matchQ = !q || `${l.date} ${l.id} ${m.name} ${l.note || ""}`.toLowerCase().includes(q);
+      const matchQ = !q || `${l.date} ${l.id} ${m.name} ${l.by || ""} ${l.note || ""}`.toLowerCase().includes(q);
       return matchF && matchFrom && matchTo && matchQ;
     })
     .sort((a, b) => {
@@ -109,9 +109,9 @@ export default function BarangMasukModule({ materials, logs, plan, onAddLog, inp
           shown={filteredMasuk.length}
         />
         <PaginatedTable><table className="data-table">
-          <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th></tr></thead>
-          <tbody>{pg.paged.length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--faint)" }}>{masuk.length === 0 ? "Belum ada barang masuk." : "Tidak ada data yang cocok."}</td></tr>}
-            {pg.paged.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>Masuk {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.note}</td></tr>))}</tbody>
+          <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Pencatat</th><th>Keterangan</th></tr></thead>
+          <tbody>{pg.paged.length === 0 && <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--faint)" }}>{masuk.length === 0 ? "Belum ada barang masuk." : "Tidak ada data yang cocok."}</td></tr>}
+            {pg.paged.map((l) => (<tr key={l.id}><td>{l.date}</td><td><b>{mat(l.materialId).name}</b><small style={{ display: "block", color: "var(--muted)" }}>{l.id}</small></td><td><b>Masuk {fmtQty(l.qty)} {mat(l.materialId).unit}</b></td><td>{l.by || "-"}</td><td>{l.note}</td></tr>))}</tbody>
         </table></PaginatedTable>
         <TablePagination
           page={pg.page}

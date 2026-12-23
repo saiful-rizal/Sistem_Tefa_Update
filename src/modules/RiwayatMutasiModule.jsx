@@ -29,7 +29,7 @@ export default function RiwayatMutasiModule({
       const matchBahan = bahan === "Semua" || l.materialId === bahan;
       const matchFrom = !dateFrom || l.date >= dateFrom;
       const matchTo = !dateTo || l.date <= dateTo;
-      const matchQ = !ql || `${l.date} ${l.id} ${m.name} ${l.materialId} ${l.type} ${l.note || ""}`.toLowerCase().includes(ql);
+      const matchQ = !ql || `${l.date} ${l.id} ${m.name} ${l.materialId} ${l.type} ${l.by || ""} ${l.note || ""}`.toLowerCase().includes(ql);
       return matchJenis && matchBahan && matchFrom && matchTo && matchQ;
     })
     .sort((a, b) => {
@@ -83,8 +83,8 @@ export default function RiwayatMutasiModule({
           shown={rows.length}
         />
         <PaginatedTable><table className="data-table">
-          <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
-          <tbody>{pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 6 : 5} className="empty-cell">Tidak ada mutasi.</td></tr>}
+          <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Pencatat</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
+          <tbody>{pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 7 : 6} className="empty-cell">Tidak ada mutasi.</td></tr>}
             {pg.paged.map((l) => {
               const isPendingDel = !!pendingDeleteKeys["log:" + l.id];
               return (
@@ -97,6 +97,7 @@ export default function RiwayatMutasiModule({
                   </td>
                   <td><span className={"st " + (l.type === "Masuk" ? "done" : l.type === "Keluar" ? "wait" : "process")}><span className="dot"></span>{l.type}</span></td>
                   <td><b>{l.type === "Penyesuaian" ? "→ " : l.type === "Keluar" ? "Keluar " : "Masuk "}{fmtQty(l.qty)} {mat(l.materialId).unit}</b></td>
+                  <td>{l.by || "-"}</td>
                   <td>{l.note}</td>
                   {canDeleteData && (
                     <td style={{ whiteSpace: "nowrap" }}>
@@ -131,6 +132,7 @@ export default function RiwayatMutasiModule({
             ["Bahan", mat(deleteTarget.materialId).name],
             ["Jenis", deleteTarget.type],
             ["Jumlah", `${fmtQty(deleteTarget.qty)} ${mat(deleteTarget.materialId).unit}`],
+            ["Pencatat", deleteTarget.by || "-"],
           ]}
           note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}
           tone="danger"

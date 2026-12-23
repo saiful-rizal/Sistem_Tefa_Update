@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api } from "../lib/api.js";
+import { api, getActor, runAsActor, setActor } from "../lib/api.js";
 import { DEFAULT_ROLE, ROLES, USERS, getRole, can } from "../lib/roles.js";
 import { createDemoData, initializeDemoData } from "../lib/demo-data.js";
 import {
@@ -89,13 +89,25 @@ export function useTefaStore() {
   // bergantung (mis. buat produk lalu ubah BOM, setujui lalu tarik rencana)
   // tidak saling mendahului di server.
   const syncApi = (promiseFactory, label = "Menyimpan data ke Supabase") => {
-    if (apiStatus !== "connected") return;
+    if (apiStatus !== "connected") return Promise.resolve();
+    const actorAtEnqueue = getActor();
     syncQueueRef.current = syncQueueRef.current
-      .then(() => promiseFactory())
+      .then(() => runAsActor(actorAtEnqueue, promiseFactory))
       .catch((err) => {
         notify(`${label} gagal: ${err.message}`, "error");
       });
+    return syncQueueRef.current;
   };
+
+  // Tunggu seluruh penulisan yang masih mengantre selesai. Dipakai sebelum aksi
+  // langsung (mis. validasi/pemulihan hapus) yang bergantung pada data antrean.
+  const flushSync = () => syncQueueRef.current;
+
+  // Identitas pengguna aktif dikirim ke API agar setiap catatan/laporan
+  // terhubung ke akun aslinya (bukan sekadar teks nama).
+  useEffect(() => {
+    setActor(session?.username || "");
+  }, [session?.username]);
 
   useEffect(() => {
     let active = true;
@@ -138,7 +150,7 @@ export function useTefaStore() {
     saveLocal("tefa-params", params);
     if (!hydratedRef.current || apiStatus !== "connected") return undefined;
     const timer = setTimeout(() => {
-      api.saveSetting("params", params).catch((err) => notify("Gagal menyimpan parameter ke Supabase: " + err.message, "error"));
+      api.saveSetting("params", params, session?.name).catch((err) => notify("Gagal menyimpan parameter ke Supabase: " + err.message, "error"));
     }, 300);
     return () => clearTimeout(timer);
   }, [params, apiStatus]);
@@ -184,7 +196,11 @@ export function useTefaStore() {
       denied,
     };
     setAudit((prev) => [entry, ...prev].slice(0, 200));
-    syncApi(() => api.createAuditLog(entry), "Log aktivitas");
+    // Log audit tidak bergantung pada antrean data; kirim paralel agar tidak
+    // memperlambat penulisan data utama dan tetap membawa aktor yang benar.
+    runAsActor(getActor(), () => api.createAuditLog(entry)).catch((err) => {
+      notify(`Log aktivitas gagal: ${err.message}`, "error");
+    });
   };
 
   const guard = (perm, msg) => {
@@ -320,23 +336,24 @@ export function useTefaStore() {
   const updateNotifPrefs = (updater) => {
     setNotifPrefs((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
-      syncApi(() => api.saveSetting("notif_prefs", next), "Preferensi notifikasi");
+      syncApi(() => api.saveSetting("notif_prefs", next, who), "Preferensi notifikasi");
       return next;
     });
   };
 
   const updateFrekuensiOvr = (next) => {
     setFrekuensiOvr(next);
-    syncApi(() => api.saveSetting("frekuensi_ovr", next), "Simulasi frekuensi");
+    syncApi(() => api.saveSetting("frekuensi_ovr", next, who), "Simulasi frekuensi");
   };
 
   const updatePeramalanCfg = (next) => {
     setPeramalanCfg(next);
-    syncApi(() => api.saveSetting("peramalan_cfg", next), "Konfigurasi peramalan");
+    syncApi(() => api.saveSetting("peramalan_cfg", next, who), "Konfigurasi peramalan");
   };
 
   const login = async (u) => {
     const applyLogin = (userObj) => {
+      setActor(userObj.username);
       setSession({ username: userObj.username, role: userObj.role, name: userObj.name });
       setPage(userObj.role === "kasir" ? "Kasir POS" : "Dashboard");
       const entry = {
@@ -349,7 +366,9 @@ export function useTefaStore() {
         denied: false,
       };
       setAudit((prev) => [entry, ...prev].slice(0, 200));
-      syncApi(() => api.createAuditLog(entry), "Audit login");
+      runAsActor(getActor(), () => api.createAuditLog(entry)).catch((err) => {
+        notify(`Audit login gagal: ${err.message}`, "error");
+      });
     };
 
     if (apiStatus === "loading") {
@@ -391,6 +410,7 @@ export function useTefaStore() {
   const logout = () => {
     logAudit("Logout", session ? session.username : "");
     setSession(null);
+    setActor("");
     setPage("Dashboard");
   };
 
@@ -471,7 +491,7 @@ export function useTefaStore() {
     peramalanCfg, updatePeramalanCfg,
     apiStatus,
     toast, setToast, notify,
-    syncApi, guard, logAudit,
+    syncApi, flushSync, guard, logAudit,
     login, logout, reset,
   };
 }

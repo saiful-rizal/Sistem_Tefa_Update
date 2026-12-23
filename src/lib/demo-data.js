@@ -59,7 +59,8 @@ export function createDemoData(products, materials, params) {
           date: dateKey(date),
           productId: batch.productId,
           qty: batch.remaining,
-          by: "Admin Produksi Demo",
+          by: "Admin Produksi",
+          batchId: batch.id,
         });
         batch.remaining = 0;
       }
@@ -107,7 +108,7 @@ export function createDemoData(products, materials, params) {
         paid,
         change: Math.max(0, paid - total),
         ref: entry.method === "Transfer" ? `DEMO-REF-${String(transactionSeq).padStart(4, "0")}` : "",
-        by: "Kasir Demo",
+        by: "Kasir",
         noStock: false,
       };
       transactionSeq += 1;
@@ -149,7 +150,7 @@ export function createDemoData(products, materials, params) {
         x5: isKeringDay ? 4 : 0,
         reject: 1,
         note: isRotiDay ? "Produksi rutin roti manis dan tawar" : "Produksi rutin aneka roti kering",
-        by: "Admin Produksi Demo",
+        by: "Admin Produksi",
       });
     }
   });
@@ -169,11 +170,11 @@ export function createDemoData(products, materials, params) {
       { id: "DEMO-ORD-004", act: "Roti Kering Toples", productId: "PRD05", sub: "Produksi Rutin", deadline: "Selesai hari ini", qty: 4, status: "Selesai", st: "done", paymentMethod: "QRIS", recordingMethod: "Manual", note: "Pesanan contoh selesai" },
     ],
     requests: [
-      { id: "DEMO-REQ-001", date: requestDate, by: "Admin Produksi Demo", materialId: "RM001", qty: 15, reason: "Persediaan tepung untuk jadwal produksi berikutnya", status: "Menunggu" },
-      { id: "DEMO-REQ-002", date: requestDate, by: "Admin Produksi Demo", materialId: "RM005", qty: 5, reason: "Pengadaan gula untuk produksi roti", status: "Disetujui", decidedBy: "Admin Utama Demo" },
+      { id: "DEMO-REQ-001", date: requestDate, by: "Admin Produksi", materialId: "RM001", qty: 15, reason: "Persediaan tepung untuk jadwal produksi berikutnya", status: "Menunggu" },
+      { id: "DEMO-REQ-002", date: requestDate, by: "Admin Produksi", materialId: "RM005", qty: 5, reason: "Pengadaan gula untuk produksi roti", status: "Disetujui", decidedBy: "Admin Utama" },
     ],
     approved: approvedPlan.status === "Optimal"
-      ? { status: "approved", approvedAt: new Date().toISOString(), approvedBy: "Admin Utama Demo", snapshot: approvedPlan }
+      ? { status: "approved", approvedAt: new Date().toISOString(), approvedBy: "Admin Utama", snapshot: approvedPlan }
       : null,
   };
 }

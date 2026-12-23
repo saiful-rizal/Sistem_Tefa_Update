@@ -33,6 +33,7 @@ export function useInventoryActions(store) {
       type,
       qty: q,
       note: note || (type === "Masuk" ? "Pembelian atau restock" : "Pemakaian produksi"),
+      by: who,
     };
     setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, stock: newStock } : m)));
     setLogs((prev) => [logEntry, ...prev].slice(0, 100));
@@ -67,6 +68,7 @@ export function useInventoryActions(store) {
       type: "Penyesuaian",
       qty: v,
       note: `Stok diset manual dari ${fmtQty(mat ? mat.stock : 0)} menjadi ${fmtQty(v)}`,
+      by: who,
     };
     setLogs((prev) => [logEntry, ...prev].slice(0, 100));
     syncApi(() => api.createStockLog(logEntry, rounded), "Tambah stok");
@@ -99,7 +101,8 @@ export function useInventoryActions(store) {
   const decideRequest = (id, ok) => {
     if (!guard("request.approve", "Hanya Admin Utama yang dapat menyetujui pengajuan.")) return;
     const status = ok ? "Disetujui" : "Ditolak";
-    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status, decidedBy: who } : r)));
+    const decidedAt = new Date().toISOString();
+    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status, decidedBy: who, decidedAt } : r)));
     syncApi(() => api.decidePurchaseRequest(id, status, who), "Keputusan pengajuan");
     logAudit(ok ? "Pengajuan disetujui" : "Pengajuan ditolak", id);
   };
@@ -110,7 +113,8 @@ export function useInventoryActions(store) {
     if (!r || r.status !== "Disetujui") return notify("Hanya pengajuan yang disetujui yang dapat diterima.", "error");
     const stockRes = applyStock({ materialId: r.materialId, type: "Masuk", qty: r.qty, note: "Penerimaan pengajuan " + id, skipApi: true });
     if (!stockRes) return;
-    setRequests((prev) => prev.map((x) => (x.id === id ? { ...x, status: "Diterima" } : x)));
+    const receivedAt = new Date().toISOString();
+    setRequests((prev) => prev.map((x) => (x.id === id ? { ...x, status: "Diterima", receivedBy: who, receivedAt } : x)));
     syncApi(
       () => api.receivePurchaseRequest(id, { materialId: r.materialId, newStock: stockRes.newStock, log: stockRes.logEntry }),
       "Penerimaan bahan"
@@ -143,11 +147,11 @@ export function useInventoryActions(store) {
       shelfDays: Number(f.shelfDays) || 90,
     };
     const initialLog = stock > 0
-      ? { id: "LOG" + String(Date.now()).slice(-6), date: localYmd(), materialId: id, type: "Masuk", qty: stock, note: "Stok awal bahan baru" }
+      ? { id: "LOG" + String(Date.now()).slice(-6), date: localYmd(), materialId: id, type: "Masuk", qty: stock, note: "Stok awal bahan baru", by: who }
       : null;
     setMaterials((prev) => [...prev, mat]);
     if (initialLog) setLogs((prev) => [initialLog, ...prev].slice(0, 100));
-    syncApi(() => api.createMaterial(mat, initialLog), "Tambah bahan");
+    syncApi(() => api.createMaterial({ ...mat, by: who }, initialLog), "Tambah bahan");
     logAudit("Tambah bahan", `${id} ${name}`);
     notify(`Bahan ${name} ditambahkan. Atur takarannya di Produk & Resep.`);
     return true;
@@ -168,7 +172,7 @@ export function useInventoryActions(store) {
       shelfDays: Number(d.shelfDays) || 0,
     };
     setMaterials((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
-    syncApi(() => api.updateMaterial(id, patch), "Ubah bahan");
+    syncApi(() => api.updateMaterial(id, { ...patch, by: who }), "Ubah bahan");
     logAudit("Ubah bahan", `${id} ${name}`);
     notify("Data bahan diperbarui.");
     return true;
@@ -192,7 +196,7 @@ export function useInventoryActions(store) {
   const updateMaterial = (id, k, v) => {
     if (!guard("master.edit")) return;
     setMaterials((prev) => prev.map((m) => (m.id === id ? { ...m, [k]: v } : m)));
-    syncApi(() => api.updateMaterial(id, { [k]: v }), "Ubah bahan");
+    syncApi(() => api.updateMaterial(id, { [k]: v, by: who }), "Ubah bahan");
     logAudit("Ubah bahan", `${id}.${k} = ${v}`);
   };
 

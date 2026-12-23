@@ -34,7 +34,7 @@ export default function DistribusiModule({
       const matchF = matFilter === "all" || log.materialId === matFilter;
       const matchFrom = !dateFrom || log.date >= dateFrom;
       const matchTo = !dateTo || log.date <= dateTo;
-      const matchQ = !q || `${log.date} ${log.id} ${material.name} ${log.materialId} ${log.note || ""}`.toLowerCase().includes(q);
+      const matchQ = !q || `${log.date} ${log.id} ${material.name} ${log.materialId} ${log.by || ""} ${log.note || ""}`.toLowerCase().includes(q);
       return matchF && matchFrom && matchTo && matchQ;
     })
     .sort((a, b) => {
@@ -141,9 +141,9 @@ export default function DistribusiModule({
         />
         <PaginatedTable>
           <table className="data-table">
-            <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
+            <thead><tr><th>Tanggal</th><th>Bahan</th><th>Jumlah</th><th>Pencatat</th><th>Keterangan</th>{canDeleteData && <th>Aksi</th>}</tr></thead>
             <tbody>
-              {pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 5 : 4} className="empty-cell">{distributions.length === 0 ? "Belum ada distribusi." : "Tidak ada data yang cocok."}</td></tr>}
+              {pg.paged.length === 0 && <tr><td colSpan={canDeleteData ? 6 : 5} className="empty-cell">{distributions.length === 0 ? "Belum ada distribusi." : "Tidak ada data yang cocok."}</td></tr>}
               {pg.paged.map((log) => {
                 const material = mat(log.materialId);
                 const isPendingDel = !!pendingDeleteKeys["log:" + log.id];
@@ -156,6 +156,7 @@ export default function DistribusiModule({
                       {isPendingDel && <span className="chip-status warn" style={{ marginTop: 4, display: "inline-flex" }}><span className="dot"></span>Menunggu validasi hapus</span>}
                     </td>
                     <td><b>Keluar {fmtQty(log.qty)} {material.unit}</b></td>
+                    <td>{log.by || "-"}</td>
                     <td>{log.note}</td>
                     {canDeleteData && (
                       <td style={{ whiteSpace: "nowrap" }}>
@@ -191,6 +192,7 @@ export default function DistribusiModule({
           details={[
             ["Bahan", mat(deleteTarget.materialId).name],
             ["Jumlah", `${fmtQty(deleteTarget.qty)} ${mat(deleteTarget.materialId).unit}`],
+            ["Pencatat", deleteTarget.by || "-"],
             ["Tanggal", deleteTarget.date],
           ]}
           note={canValidateDelete ? "Arsip mencatat siapa yang menghapus dan menyediakan opsi pemulihan." : "Data tetap tersimpan sampai divalidasi Admin Utama."}

@@ -25,7 +25,7 @@ export default function OrdersCard({
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const rows = list.filter(
-    (o) => (o.act + " " + o.id + " " + (o.sub || "")).toLowerCase().includes(q.toLowerCase()) && (status === "Semua" || o.status === status)
+    (o) => (o.act + " " + o.id + " " + (o.sub || "") + " " + (o.by || "")).toLowerCase().includes(q.toLowerCase()) && (status === "Semua" || o.status === status)
   );
 
   return (
@@ -77,6 +77,7 @@ export default function OrdersCard({
               <th>Jumlah</th>
               <th>Pembayaran</th>
               <th>Pencatatan</th>
+              <th>Pencatat</th>
               <th>Deadline</th>
               <th>Status</th>
               <th>Aksi</th>
@@ -103,6 +104,7 @@ export default function OrdersCard({
                 <td style={{ fontWeight: 600 }}>{o.qty} unit</td>
                 <td><span className={"chip-status " + (o.paymentMethod === "QRIS" ? "ok" : o.paymentMethod === "Transfer" ? "info" : "warn")}><span className="dot"></span>{o.paymentMethod || "-"}</span></td>
                 <td>{o.recordingMethod || "-"}</td>
+                <td>{o.by || "-"}</td>
                 <td>{o.deadline}</td>
                 <td>
                   {onUpdateOrderStatus ? (
@@ -139,7 +141,7 @@ export default function OrdersCard({
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="empty-cell">
+                <td colSpan={9} className="empty-cell">
                   Tidak ada pesanan yang cocok dengan pencarian.
                 </td>
               </tr>
@@ -167,6 +169,8 @@ export default function OrdersCard({
                 ["Metode Pencatatan", detailOrder.recordingMethod || "-"],
                 ["Deadline", detailOrder.deadline || "-"],
                 ["Status", detailOrder.status],
+                ["Dicatat oleh", detailOrder.by || "-"],
+                ["Terakhir diperbarui oleh", detailOrder.updatedBy || "-"],
                 ["Catatan", detailOrder.note || "Tidak ada catatan"],
               ].map(([k, v]) => (
                 <div className="setting-row" key={k}>

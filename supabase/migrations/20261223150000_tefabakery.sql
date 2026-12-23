@@ -514,6 +514,143 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.fn_catat_mutasi_stok(
+  p_log_id VARCHAR(64),
+  p_log_date VARCHAR(20),
+  p_material_id VARCHAR(32),
+  p_type VARCHAR(32),
+  p_qty NUMERIC,
+  p_note TEXT,
+  p_user_id INTEGER,
+  p_new_stock NUMERIC DEFAULT NULL
+)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_stock NUMERIC;
+  v_new_stock NUMERIC;
+BEGIN
+  IF p_user_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.pengguna WHERE id = p_user_id) THEN
+    RAISE EXCEPTION 'Pengguna pencatat tidak ditemukan' USING ERRCODE = '23503';
+  END IF;
+
+  SELECT stock INTO v_stock
+  FROM public.bahan_baku
+  WHERE id = p_material_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Bahan baku tidak ditemukan' USING ERRCODE = '23503';
+  END IF;
+
+  IF p_type = 'Masuk' THEN
+    IF p_qty IS NULL OR p_qty <= 0 THEN
+      RAISE EXCEPTION 'Jumlah barang masuk harus lebih dari nol' USING ERRCODE = '23514';
+    END IF;
+    v_new_stock := v_stock + p_qty;
+  ELSIF p_type = 'Keluar' THEN
+    IF p_qty IS NULL OR p_qty <= 0 OR p_qty > v_stock THEN
+      RAISE EXCEPTION 'Jumlah pengeluaran melebihi stok tersedia' USING ERRCODE = '23514';
+    END IF;
+    v_new_stock := v_stock - p_qty;
+  ELSIF p_type = 'Penyesuaian' THEN
+    IF p_new_stock IS NULL OR p_new_stock < 0 THEN
+      RAISE EXCEPTION 'Stok penyesuaian harus nol atau lebih' USING ERRCODE = '23514';
+    END IF;
+    v_new_stock := p_new_stock;
+  ELSE
+    RAISE EXCEPTION 'Jenis mutasi stok tidak valid' USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE public.bahan_baku
+  SET stock = v_new_stock,
+      updated_by_user_id = p_user_id
+  WHERE id = p_material_id;
+
+  INSERT INTO public.riwayat_stok_bahan (
+    id, log_date, material_id, type, qty, note, created_by_user_id
+  )
+  VALUES (
+    p_log_id, p_log_date, p_material_id, p_type, p_qty, p_note, p_user_id
+  );
+
+  RETURN v_new_stock;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.fn_terima_pengajuan_bahan(
+  p_request_id VARCHAR(64),
+  p_user_id INTEGER,
+  p_log_id VARCHAR(64),
+  p_log_date VARCHAR(20),
+  p_note TEXT
+)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_material_id VARCHAR(32);
+  v_qty NUMERIC;
+  v_status VARCHAR(32);
+  v_name VARCHAR(120);
+  v_stock NUMERIC;
+BEGIN
+  SELECT material_id, qty, status INTO v_material_id, v_qty, v_status
+  FROM public.pengajuan_bahan
+  WHERE id = p_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pengajuan bahan tidak ditemukan' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_status <> 'Disetujui' THEN
+    RAISE EXCEPTION 'Pengajuan harus disetujui dan belum diterima' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF v_qty IS NULL OR v_qty <= 0 THEN
+    RAISE EXCEPTION 'Jumlah pengajuan tidak valid' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT name INTO v_name
+  FROM public.pengguna
+  WHERE id = p_user_id;
+
+  IF v_name IS NULL THEN
+    RAISE EXCEPTION 'Pengguna pencatat tidak ditemukan' USING ERRCODE = '23503';
+  END IF;
+
+  UPDATE public.bahan_baku
+  SET stock = stock + v_qty,
+      updated_by_user_id = p_user_id
+  WHERE id = v_material_id
+  RETURNING stock INTO v_stock;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Bahan baku pengajuan tidak ditemukan' USING ERRCODE = '23503';
+  END IF;
+
+  UPDATE public.pengajuan_bahan
+  SET status = 'Diterima',
+      received_by = v_name,
+      received_by_user_id = p_user_id,
+      received_at = NOW()
+  WHERE id = p_request_id;
+
+  INSERT INTO public.riwayat_stok_bahan (
+    id, log_date, material_id, type, qty, note, created_by_user_id, request_id
+  )
+  VALUES (
+    p_log_id, p_log_date, v_material_id, 'Masuk', v_qty, p_note, p_user_id, p_request_id
+  );
+
+  RETURN v_stock;
+END;
+$$;
+
 DO $$
 DECLARE
   t TEXT;
@@ -536,6 +673,10 @@ $$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
 GRANT EXECUTE ON FUNCTION public.sp_catat_peringatan_stok() TO service_role;
 REVOKE ALL ON FUNCTION public.sp_catat_peringatan_stok() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_catat_mutasi_stok(VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, TEXT, INTEGER, NUMERIC) TO service_role;
+REVOKE ALL ON FUNCTION public.fn_catat_mutasi_stok(VARCHAR, VARCHAR, VARCHAR, VARCHAR, NUMERIC, TEXT, INTEGER, NUMERIC) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_terima_pengajuan_bahan(VARCHAR, INTEGER, VARCHAR, VARCHAR, TEXT) TO service_role;
+REVOKE ALL ON FUNCTION public.fn_terima_pengajuan_bahan(VARCHAR, INTEGER, VARCHAR, VARCHAR, TEXT) FROM PUBLIC, anon, authenticated;
 
 DROP FUNCTION IF EXISTS public.fn_relasi_user_id(TEXT);
 

@@ -197,6 +197,11 @@ export default function App() {
     (roleId === "utama" ? 1 : 0);
   badges.Notifikasi = notifCount || null;
 
+  if (apiStatus === "loading") {
+    return session
+      ? <div role="status" className="session-loading">Memuat sesi dan data...</div>
+      : <Login onLogin={login} />;
+  }
   if (!session) return <Login onLogin={login} />;
 
   const sharedDashboardProps = {

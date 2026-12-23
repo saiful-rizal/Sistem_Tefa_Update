@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api, getActor, runAsActor, setActor } from "../lib/api.js";
+import { api, getActor, runAsActor, setActor, setSessionToken } from "../lib/api.js";
 import { DEFAULT_ROLE, ROLES, USERS, getRole, can } from "../lib/roles.js";
 import { createDemoData, initializeDemoData } from "../lib/demo-data.js";
 import {
@@ -34,10 +34,9 @@ const normalizeUsers = (raw) => {
   const normalized = raw
     .filter((user) => user && typeof user === "object" && user.username)
     .map((user) => {
-      const base = USERS.find((item) => item.username === user.username);
       return {
         ...user,
-        password: user.password || base?.password || "",
+        password: user.password || "",
         email: user.email || "",
         isPermanent: user.username === "admin.utama" || Boolean(user.isPermanent),
       };
@@ -91,10 +90,18 @@ export function useTefaStore() {
   const syncApi = (promiseFactory, label = "Menyimpan data ke Supabase") => {
     if (apiStatus !== "connected") return Promise.resolve();
     const actorAtEnqueue = getActor();
+    const tokenAtEnqueue = session?.token || "";
     syncQueueRef.current = syncQueueRef.current
-      .then(() => runAsActor(actorAtEnqueue, promiseFactory))
-      .catch((err) => {
+      .then(() => runAsActor(actorAtEnqueue, tokenAtEnqueue, promiseFactory))
+      .catch(async (err) => {
         notify(`${label} gagal: ${err.message}`, "error");
+        if (session?.token) {
+          try {
+            applyBootstrapState(await api.bootstrap());
+          } catch (refreshError) {
+            notify(`Gagal memuat ulang data dari server: ${refreshError.message}`, "error");
+          }
+        }
       });
     return syncQueueRef.current;
   };
@@ -105,42 +112,82 @@ export function useTefaStore() {
 
   // Identitas pengguna aktif dikirim ke API agar setiap catatan/laporan
   // terhubung ke akun aslinya (bukan sekadar teks nama).
+  const applyBootstrapState = (data) => {
+    if (!data) return;
+    if (data.params && typeof data.params === "object") setParams({ ...DEFAULTS, ...data.params });
+    if (Array.isArray(data.products)) setProducts(data.products);
+    if (Array.isArray(data.materials)) setMaterials(data.materials);
+    if (Array.isArray(data.logs)) setLogs(data.logs);
+    if (Array.isArray(data.orders)) setOrders(data.orders);
+    if (data.approved !== undefined) setApproved(data.approved);
+    if (Array.isArray(data.realisasi)) setRealisasi(data.realisasi);
+    if (Array.isArray(data.requests)) setRequests(data.requests);
+    if (Array.isArray(data.batches)) setBatches(data.batches);
+    if (Array.isArray(data.sales)) setSales(data.sales);
+    if (Array.isArray(data.waste)) setWaste(data.waste);
+    if (Array.isArray(data.trx)) setTrx(data.trx);
+    if (Array.isArray(data.runs)) setRuns(data.runs);
+    if (Array.isArray(data.audit)) setAudit(data.audit);
+    if (Array.isArray(data.deleteRequests)) setDeleteRequests(data.deleteRequests);
+    if (Array.isArray(data.deletedRecords)) setDeletedRecords(data.deletedRecords);
+    if (Array.isArray(data.users)) setUsers(normalizeUsers(data.users));
+    if (data.notifPrefs && typeof data.notifPrefs === "object") setNotifPrefs(data.notifPrefs);
+    if (data.frekuensiOvr && typeof data.frekuensiOvr === "object") setFrekuensiOvr(data.frekuensiOvr);
+    if (data.peramalanCfg !== undefined) setPeramalanCfg(data.peramalanCfg || DEFAULT_PERAMALAN_CFG);
+    hydratedRef.current = true;
+  };
+
   useEffect(() => {
     setActor(session?.username || "");
-  }, [session?.username]);
+    setSessionToken(session?.token || "");
+  }, [session?.username, session?.token]);
+
+  useEffect(() => {
+    const handleExpiredSession = (event) => {
+      if (!session?.token || event.detail?.token !== session.token) return;
+      setSession(null);
+      setActor("");
+      setSessionToken("");
+      setApiStatus("connected");
+      notify("Sesi telah berakhir. Silakan masuk kembali.", "error");
+    };
+    window.addEventListener("tefa:session-expired", handleExpiredSession);
+    return () => window.removeEventListener("tefa:session-expired", handleExpiredSession);
+  }, [session?.token]);
 
   useEffect(() => {
     let active = true;
-    api
-      .bootstrap()
-      .then((data) => {
-        if (!active || !data) return;
-        if (data.params && Object.keys(data.params).length) setParams({ ...DEFAULTS, ...data.params });
-        if (Array.isArray(data.products) && data.products.length) setProducts(data.products);
-        if (Array.isArray(data.materials) && data.materials.length) setMaterials(data.materials);
-        if (Array.isArray(data.logs)) setLogs(data.logs);
-        if (Array.isArray(data.orders)) setOrders(data.orders);
-        if (data.approved !== undefined) setApproved(data.approved);
-        if (Array.isArray(data.realisasi)) setRealisasi(data.realisasi);
-        if (Array.isArray(data.requests)) setRequests(data.requests);
-        if (Array.isArray(data.batches)) setBatches(data.batches);
-        if (Array.isArray(data.sales)) setSales(data.sales);
-        if (Array.isArray(data.waste)) setWaste(data.waste);
-        if (Array.isArray(data.trx)) setTrx(data.trx);
-        if (Array.isArray(data.runs)) setRuns(data.runs);
-        if (Array.isArray(data.audit)) setAudit(data.audit);
-        if (Array.isArray(data.deleteRequests)) setDeleteRequests(data.deleteRequests);
-        if (Array.isArray(data.deletedRecords)) setDeletedRecords(data.deletedRecords);
-        if (Array.isArray(data.users)) setUsers(normalizeUsers(data.users));
-        if (data.notifPrefs) setNotifPrefs(data.notifPrefs);
-        if (data.frekuensiOvr) setFrekuensiOvr(data.frekuensiOvr);
-        if (data.peramalanCfg) setPeramalanCfg(data.peramalanCfg);
-        hydratedRef.current = true;
-        setApiStatus("connected");
-      })
-      .catch(() => {
-        if (active) setApiStatus("offline");
-      });
+    const initialize = async () => {
+      try {
+        await api.health();
+        if (!active) return;
+
+        if (session?.token) {
+          setActor(session.username);
+          setSessionToken(session.token);
+          try {
+            applyBootstrapState(await api.bootstrap());
+          } catch (error) {
+            if (error.status !== 401) throw error;
+            setSession(null);
+            setActor("");
+            setSessionToken("");
+            notify("Sesi telah berakhir. Silakan masuk kembali.", "error");
+          }
+        } else if (session) {
+          setSession(null);
+          setActor("");
+          setSessionToken("");
+        }
+        if (active) setApiStatus("connected");
+      } catch {
+        if (active) {
+          setSessionToken("");
+          setApiStatus("offline");
+        }
+      }
+    };
+    initialize();
     return () => {
       active = false;
     };
@@ -148,12 +195,12 @@ export function useTefaStore() {
 
   useEffect(() => {
     saveLocal("tefa-params", params);
-    if (!hydratedRef.current || apiStatus !== "connected") return undefined;
+    if (!hydratedRef.current || apiStatus !== "connected" || roleId !== "utama") return undefined;
     const timer = setTimeout(() => {
       api.saveSetting("params", params, session?.name).catch((err) => notify("Gagal menyimpan parameter ke Supabase: " + err.message, "error"));
     }, 300);
     return () => clearTimeout(timer);
-  }, [params, apiStatus]);
+  }, [params, apiStatus, roleId]);
 
   useEffect(() => saveLocal("tefa-materials", materials), [materials]);
   useEffect(() => saveLocal("tefa-logs", logs), [logs]);
@@ -198,9 +245,11 @@ export function useTefaStore() {
     setAudit((prev) => [entry, ...prev].slice(0, 200));
     // Log audit tidak bergantung pada antrean data; kirim paralel agar tidak
     // memperlambat penulisan data utama dan tetap membawa aktor yang benar.
-    runAsActor(getActor(), () => api.createAuditLog(entry)).catch((err) => {
-      notify(`Log aktivitas gagal: ${err.message}`, "error");
-    });
+    if (session?.token) {
+      runAsActor(getActor(), session.token, () => api.createAuditLog(entry)).catch((err) => {
+        notify(`Log aktivitas gagal: ${err.message}`, "error");
+      });
+    }
   };
 
   const guard = (perm, msg) => {
@@ -215,7 +264,7 @@ export function useTefaStore() {
     if (apiStatus === "connected") return true;
     const actor = users.find((item) => item.username === session.username);
     if (!actor || actor.role !== "utama") return false;
-    const expected = actor.password || USERS.find((item) => item.username === actor.username)?.password || "";
+    const expected = actor.password || "";
     return expected !== "" && expected === password;
   };
 
@@ -354,7 +403,13 @@ export function useTefaStore() {
   const login = async (u) => {
     const applyLogin = (userObj) => {
       setActor(userObj.username);
-      setSession({ username: userObj.username, role: userObj.role, name: userObj.name });
+      setSessionToken(userObj.token || "");
+      setSession({
+        username: userObj.username,
+        role: userObj.role,
+        name: userObj.name,
+        token: userObj.token || "",
+      });
       setPage(userObj.role === "kasir" ? "Kasir POS" : "Dashboard");
       const entry = {
         id: "AUD" + Date.now(),
@@ -366,9 +421,11 @@ export function useTefaStore() {
         denied: false,
       };
       setAudit((prev) => [entry, ...prev].slice(0, 200));
-      runAsActor(getActor(), () => api.createAuditLog(entry)).catch((err) => {
-        notify(`Audit login gagal: ${err.message}`, "error");
-      });
+      if (userObj.token) {
+        runAsActor(userObj.username, userObj.token, () => api.createAuditLog(entry)).catch((err) => {
+          notify(`Audit login gagal: ${err.message}`, "error");
+        });
+      }
     };
 
     if (apiStatus === "loading") {
@@ -379,9 +436,16 @@ export function useTefaStore() {
     if (apiStatus === "connected") {
       try {
         const result = await api.login({ username: u.username, password: u.password });
-        applyLogin(result.user || u);
+        const user = result.user || u;
+        if (!user.token) throw new Error("Server tidak mengembalikan sesi login.");
+        setActor(user.username);
+        setSessionToken(user.token);
+        applyBootstrapState(await api.bootstrap());
+        applyLogin(user);
         return true;
       } catch (error) {
+        setActor("");
+        setSessionToken("");
         if (error && error.status === 401) {
           notify("Username/email atau kata sandi salah.", "error");
         } else {
@@ -396,8 +460,7 @@ export function useTefaStore() {
       user.username.toLowerCase() === identifier ||
       (user.email && user.email.toLowerCase() === identifier)
     );
-    const fallbackUser = storedUser ? USERS.find((user) => user.username === storedUser.username) : null;
-    const expectedPassword = storedUser?.password || fallbackUser?.password || "";
+    const expectedPassword = storedUser?.password || "";
     const authenticatedUser = storedUser && expectedPassword && expectedPassword === password ? storedUser : null;
     if (!authenticatedUser) {
       notify("Username/email atau kata sandi salah.", "error");
@@ -411,6 +474,7 @@ export function useTefaStore() {
     logAudit("Logout", session ? session.username : "");
     setSession(null);
     setActor("");
+    setSessionToken("");
     setPage("Dashboard");
   };
 

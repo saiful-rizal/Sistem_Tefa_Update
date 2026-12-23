@@ -48,6 +48,11 @@ async function request(path, { headers: extraHeaders, ...options } = {}) {
 
   if (!res.ok) {
     const message = (data && data.error) || `HTTP ${res.status} pada ${path}`;
+    if (res.status === 401 && sessionToken && path !== "/api/auth/login") {
+      window.dispatchEvent(new CustomEvent("tefa:session-expired", {
+        detail: { token: sessionToken },
+      }));
+    }
     const err = new Error(message);
     err.status = res.status;
     throw err;

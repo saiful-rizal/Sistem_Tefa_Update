@@ -37,7 +37,14 @@ export function useInventoryActions(store) {
     };
     setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, stock: newStock } : m)));
     setLogs((prev) => [logEntry, ...prev].slice(0, 100));
-    if (!skipApi) syncApi(() => api.createStockLog(logEntry, newStock), "Mutasi stok");
+    if (!skipApi) {
+      syncApi(() => api.createStockLog(logEntry, newStock), "Mutasi stok").then((result) => {
+        const serverStock = Number(result?.newStock);
+        if (Number.isFinite(serverStock)) {
+          setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, stock: serverStock } : m)));
+        }
+      });
+    }
     notify(`${type} ${mat.name} ${fmtQty(q)} ${mat.unit} tercatat.`);
     return { newStock, logEntry };
   };
@@ -71,7 +78,12 @@ export function useInventoryActions(store) {
       by: who,
     };
     setLogs((prev) => [logEntry, ...prev].slice(0, 100));
-    syncApi(() => api.createStockLog(logEntry, rounded), "Tambah stok");
+    syncApi(() => api.createStockLog(logEntry, rounded), "Tambah stok").then((result) => {
+      const serverStock = Number(result?.newStock);
+      if (Number.isFinite(serverStock)) {
+        setMaterials((prev) => prev.map((m) => (m.id === materialId ? { ...m, stock: serverStock } : m)));
+      }
+    });
     notify(`Stok ${mat ? mat.name : materialId} diperbarui.`);
   };
 
@@ -118,7 +130,12 @@ export function useInventoryActions(store) {
     syncApi(
       () => api.receivePurchaseRequest(id, { materialId: r.materialId, newStock: stockRes.newStock, log: stockRes.logEntry }),
       "Penerimaan bahan"
-    );
+    ).then((result) => {
+      const serverStock = Number(result?.newStock);
+      if (Number.isFinite(serverStock)) {
+        setMaterials((prev) => prev.map((m) => (m.id === r.materialId ? { ...m, stock: serverStock } : m)));
+      }
+    });
     logAudit("Penerimaan bahan", `${id} ${r.materialId} ${r.qty}`);
   };
 
